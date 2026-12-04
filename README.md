@@ -63,7 +63,7 @@ A NF-e usa série própria (`nfeSerie` no emitente, padrão 1) e numeração sep
 
 ## API
 
-API-first, como o PDV e o Product-Import: o contrato fica em `src/main/resources/openapi/swagger.yaml` e o `openapi-generator-maven-plugin` gera as interfaces (`IssuerApi`, `NfceApi`, `ReturnsApi`) e os DTOs que os controllers implementam. A documentação interativa fica em `/swagger-ui.html`.
+API-first, como o PDV e o Product-Import: o contrato fica em `src/main/resources/openapi/swagger.yaml` e o `openapi-generator-maven-plugin` gera as interfaces (`IssuerApi`, `NfceApi`, `ReturnsApi`) e os DTOs que os controllers implementam. A documentação interativa fica em `/swagger-ui.html` quando o serviço sobe com `SPRINGDOC_ENABLED=true`; por padrão, e em produção, ela fica desligada.
 
 | Método | Rota | Descrição |
 |---|---|---|
