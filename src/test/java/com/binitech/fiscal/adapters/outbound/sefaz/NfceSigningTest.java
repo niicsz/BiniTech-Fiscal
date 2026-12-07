@@ -3,6 +3,9 @@ package com.binitech.fiscal.adapters.outbound.sefaz;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.com.swconsultoria.nfe.schemas.TEnviNFe;
+import br.com.swconsultoria.nfe.schemas.TNFe;
+import br.com.swconsultoria.nfe.util.XmlNfeUtil;
 import com.binitech.fiscal.application.ports.outbound.SefazPort.Credentials;
 import com.binitech.fiscal.config.SchemaDirectory;
 import com.binitech.fiscal.domain.Address;
@@ -16,26 +19,42 @@ import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.TaxRegime;
 import com.binitech.fiscal.domain.exception.BusinessException;
 import com.binitech.fiscal.support.TestCertificates;
+import java.io.File;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.SchemaFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.w3c.dom.ls.DOMImplementationLS;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
 
 class NfceSigningTest {
 
   private static final String CNPJ = "11222333000181";
   private static final String PASSWORD = "senha-teste";
+  private static final String NFE_NS = "http://www.portalfiscal.inf.br/nfe";
+  private static String schemas;
   private static JavaNfeSefazAdapter adapter;
   private static Credentials credentials;
 
   @BeforeAll
   static void setUp() throws Exception {
+    schemas = SchemaDirectory.extract();
     adapter =
         new JavaNfeSefazAdapter(
-            SchemaDirectory.extract(),
+            schemas,
             5000,
             new NfceXmlBuilder(
                 new NfceXmlBuilder.ResponsibleTechnician(
@@ -250,5 +269,98 @@ class NfceSigningTest {
     assertThatThrownBy(() -> adapter.inspectCertificate(credentials.pfx(), "errada"))
         .isInstanceOf(BusinessException.class)
         .hasMessageContaining("senha");
+  }
+
+  @Test
+  @DisplayName("Schemas do PL 010h aceitam a NFC-e do Simples com cAtivSN e gTribSN")
+  void simplesNacionalFieldsValidateInSchema() throws Exception {
+    PreparedNfce prepared = adapter.prepare(issuer(), credentials, document("1", null, null));
+
+    String xml = withSimplesNacionalFields(prepared.signedXml(), "01");
+    validateEnviNFe(xml);
+
+    TNFe.InfNFe infNFe = XmlNfeUtil.xmlToObject(xml, TEnviNFe.class).getNFe().get(0).getInfNFe();
+    assertThat(infNFe.getDet())
+        .allSatisfy(det -> assertThat(det.getProd().getCAtivSN()).isEqualTo("01"));
+    assertThat(infNFe.getTotal().getIBSCBSTot().getGTribSN().getVIBSSN()).isEqualTo("0.20");
+    assertThat(infNFe.getTotal().getIBSCBSTot().getGTribSN().getVCBSSN()).isEqualTo("0.60");
+  }
+
+  @Test
+  @DisplayName("Código de atividade do Simples fora da tabela da NT 2026.005 falha no XSD")
+  void unknownSimplesActivityFailsSchema() throws Exception {
+    PreparedNfce prepared = adapter.prepare(issuer(), credentials, document("1", null, null));
+
+    String xml = withSimplesNacionalFields(prepared.signedXml(), "05");
+
+    assertThatThrownBy(() -> validateEnviNFe(xml))
+        .isInstanceOf(SAXException.class)
+        .hasMessageContaining("cvc-enumeration-valid")
+        .hasMessageContaining("[01, 02, 03, 04, 90]");
+  }
+
+  private static String withSimplesNacionalFields(String signedXml, String activity)
+      throws Exception {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(signedXml)));
+
+    NodeList items = doc.getElementsByTagNameNS(NFE_NS, "det");
+    String[][] values = {{"0.11", "0.33"}, {"0.09", "0.27"}};
+    for (int i = 0; i < items.getLength(); i++) {
+      Element det = (Element) items.item(i);
+      Element prod = child(det, "prod");
+      Node indTot = child(prod, "indTot");
+      prod.insertBefore(leaf(doc, "cAtivSN", activity), indTot.getNextSibling());
+
+      Element ibsCbs = doc.createElementNS(NFE_NS, "IBSCBS");
+      ibsCbs.appendChild(leaf(doc, "CST", "000"));
+      ibsCbs.appendChild(leaf(doc, "cClassTrib", "000001"));
+      Element tribSn = doc.createElementNS(NFE_NS, "gTribSN");
+      Element ibsSn = doc.createElementNS(NFE_NS, "gIBSSN");
+      ibsSn.appendChild(leaf(doc, "pIBSSN", "1.00"));
+      ibsSn.appendChild(leaf(doc, "vIBSSN", values[i][0]));
+      Element cbsSn = doc.createElementNS(NFE_NS, "gCBSSN");
+      cbsSn.appendChild(leaf(doc, "pCBSSN", "3.00"));
+      cbsSn.appendChild(leaf(doc, "vCBSSN", values[i][1]));
+      tribSn.appendChild(ibsSn);
+      tribSn.appendChild(cbsSn);
+      ibsCbs.appendChild(tribSn);
+      child(det, "imposto").appendChild(ibsCbs);
+    }
+
+    Element total = (Element) doc.getElementsByTagNameNS(NFE_NS, "total").item(0);
+    Element ibsCbsTot = doc.createElementNS(NFE_NS, "IBSCBSTot");
+    ibsCbsTot.appendChild(leaf(doc, "vBCIBSCBS", "20.00"));
+    Element totSn = doc.createElementNS(NFE_NS, "gTribSN");
+    totSn.appendChild(leaf(doc, "vIBSSN", "0.20"));
+    totSn.appendChild(leaf(doc, "vCBSSN", "0.60"));
+    ibsCbsTot.appendChild(totSn);
+    total.insertBefore(ibsCbsTot, child(total, "ICMSTot").getNextSibling());
+
+    DOMImplementationLS ls = (DOMImplementationLS) doc.getImplementation().getFeature("LS", "3.0");
+    return ls.createLSSerializer().writeToString(doc);
+  }
+
+  private static Element child(Element parent, String name) {
+    return (Element) parent.getElementsByTagNameNS(NFE_NS, name).item(0);
+  }
+
+  private static Element leaf(Document doc, String name, String value) {
+    Element element = doc.createElementNS(NFE_NS, name);
+    element.setTextContent(value);
+    return element;
+  }
+
+  private static void validateEnviNFe(String xml) throws Exception {
+    SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+    factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+    factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file");
+    var validator = factory.newSchema(new File(schemas, "enviNFe_v4.00.xsd")).newValidator();
+    validator.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+    validator.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+    validator.validate(new StreamSource(new StringReader(xml)));
   }
 }

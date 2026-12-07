@@ -19,7 +19,7 @@
     <springdoc.version>3.2.0</springdoc.version>
     <openapi-generator.version>7.27.0</openapi-generator.version>
     <rabbit-amqp-client.version>5.37.1</rabbit-amqp-client.version>
-    <java-nfe.version>4.2.0</java-nfe.version>
+    <java-nfe.version>4.3.1</java-nfe.version>
     <jasper.version>6.20.6</jasper.version>
     <zxing.version>3.2.1</zxing.version>
   </properties>
