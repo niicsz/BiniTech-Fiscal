@@ -14,6 +14,7 @@ import com.binitech.fiscal.domain.ReturnDocument;
 import com.binitech.fiscal.domain.ReturnSnapshot;
 import com.binitech.fiscal.domain.ReturnStatus;
 import com.binitech.fiscal.domain.SaleSnapshot;
+import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.TaxRegime;
 import com.binitech.fiscal.support.TestCertificates;
@@ -141,6 +142,37 @@ class NfeReturnSigningTest {
         .contains("referente a NFC-e n 42")
         .contains("Motivo: Produto com defeito")
         .doesNotContain("<qrCode>");
+  }
+
+  @Test
+  @DisplayName("Devolução do Simples leva o IBSCBS espelhado da NFC-e e os totais do gTribSN")
+  void mirrorsSimplesGroup() {
+    ReturnDocument document = document("52998224725", "5102");
+    document.setSimplesTaxation(
+        new SimplesTaxation(
+            List.of(
+                new SimplesTaxation.Item(
+                    1,
+                    "01",
+                    "000001",
+                    new BigDecimal("5.50"),
+                    new BigDecimal("1.25"),
+                    new BigDecimal("0.07"),
+                    new BigDecimal("2.75"),
+                    new BigDecimal("0.15")))));
+
+    PreparedNfce prepared = adapter.prepareReturn(issuer(), credentials, document);
+
+    assertThat(prepared.signedXml())
+        .contains("<finNFe>4</finNFe>")
+        .contains("<cAtivSN>01</cAtivSN>")
+        .contains(
+            "<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gTribSN>"
+                + "<gIBSSN><pIBSSN>1.25</pIBSSN><vIBSSN>0.07</vIBSSN></gIBSSN>"
+                + "<gCBSSN><pCBSSN>2.75</pCBSSN><vCBSSN>0.15</vCBSSN></gCBSSN></gTribSN></IBSCBS>")
+        .contains(
+            "<IBSCBSTot><vBCIBSCBS>5.50</vBCIBSCBS><gTribSN><vIBSSN>0.07</vIBSSN>"
+                + "<vCBSSN>0.15</vCBSSN></gTribSN></IBSCBSTot>");
   }
 
   @Test
