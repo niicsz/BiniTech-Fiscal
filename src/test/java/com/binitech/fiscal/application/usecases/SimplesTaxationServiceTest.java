@@ -192,6 +192,31 @@ class SimplesTaxationServiceTest {
   }
 
   @Test
+  @DisplayName("Na remontagem do mesmo dia reaproveita o cálculo completo sem chamar a calculadora")
+  void reusesCompleteCalculation() {
+    SimplesTaxationService service =
+        service(
+            request ->
+                new Result(
+                    List.of(
+                        calculated(1, "10.00", "0.13", "0.28"),
+                        calculated(2, "9.00", "0.11", "0.25"))));
+    Issuer issuer = issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75");
+    FiscalDocument document = document(JANUARY);
+    document.setSimplesTaxation(service.taxationFor(issuer, document).taxation());
+
+    document.setIssuedAt(JANUARY.plusSeconds(600));
+    SimplesTaxationService.Outcome again = service.taxationFor(issuer, document);
+
+    assertThat(again.taxation()).isSameAs(document.getSimplesTaxation());
+    assertThat(requests).hasSize(1);
+
+    document.setIssuedAt(Instant.parse("2027-01-06T13:00:00Z"));
+    service.taxationFor(issuer, document);
+    assertThat(requests).hasSize(2);
+  }
+
+  @Test
   @DisplayName("Valor que não bate com base × alíquota não entra na nota")
   void inconsistentValues() {
     SimplesTaxationService.Outcome outcome =

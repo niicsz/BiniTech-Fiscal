@@ -102,6 +102,7 @@ class MongoRepositoriesTest {
     FiscalDocument document = document("s2", FiscalStatus.PENDING, now);
     document.setSimplesTaxation(
         new SimplesTaxation(
+            LocalDate.of(2027, 1, 5),
             List.of(
                 new SimplesTaxation.Item(
                     1,
@@ -123,6 +124,7 @@ class MongoRepositoriesTest {
     assertThat(item.cbsRate()).isEqualByComparingTo("2.75");
     assertThat(loaded.getSimplesTaxation().cbsTotal()).isEqualByComparingTo("0.30");
     assertThat(loaded.getSimplesWarning()).isEqualTo("aviso");
+    assertThat(loaded.getSimplesTaxation().date()).isEqualTo(LocalDate.of(2027, 1, 5));
   }
 
   @Test

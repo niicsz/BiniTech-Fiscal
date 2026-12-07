@@ -56,11 +56,17 @@ public class SimplesTaxationService {
     if (date.isBefore(start)) {
       return Outcome.NONE;
     }
+    List<SaleSnapshot.Item> items = document.getSale().items();
+    SimplesTaxation previous = document.getSimplesTaxation();
+    if (previous != null
+        && date.equals(previous.date())
+        && previous.fullyCalculated(items.size())) {
+      return new Outcome(previous, null);
+    }
     String activity = orDefault(issuer.getSimplesActivity(), DEFAULT_ACTIVITY);
     String classTrib = orDefault(issuer.getSimplesClassTrib(), DEFAULT_CLASS_TRIB);
-    List<SaleSnapshot.Item> items = document.getSale().items();
     if (issuer.getSimplesIbsRate() == null || issuer.getSimplesCbsRate() == null) {
-      return new Outcome(activityOnly(items.size(), activity, classTrib), MISSING_RATES);
+      return new Outcome(activityOnly(date, items.size(), activity, classTrib), MISSING_RATES);
     }
     List<RequestItem> request = new ArrayList<>();
     for (int i = 0; i < items.size(); i++) {
@@ -87,12 +93,13 @@ public class SimplesTaxationService {
           document.getTenantId(),
           document.getSaleId(),
           e.getMessage());
-      return new Outcome(activityOnly(items.size(), activity, classTrib), CALCULATOR_DOWN);
+      return new Outcome(activityOnly(date, items.size(), activity, classTrib), CALCULATOR_DOWN);
     }
-    return outcome(items.size(), activity, classTrib, result);
+    return outcome(date, items.size(), activity, classTrib, result);
   }
 
-  private static Outcome outcome(int count, String activity, String classTrib, Result result) {
+  private static Outcome outcome(
+      LocalDate date, int count, String activity, String classTrib, Result result) {
     Map<Integer, ResultItem> byNumber =
         result.items().stream()
             .collect(Collectors.toMap(ResultItem::number, Function.identity(), (a, b) -> a));
@@ -118,7 +125,7 @@ public class SimplesTaxationService {
         reasons.add(item == null ? "sem resposta" : reason(item));
       }
     }
-    return new Outcome(new SimplesTaxation(taxed), warning(missing, reasons));
+    return new Outcome(new SimplesTaxation(date, taxed), warning(missing, reasons));
   }
 
   private static String warning(int missing, Set<String> reasons) {
@@ -159,12 +166,13 @@ public class SimplesTaxationService {
     return item.state() == null ? "estado desconhecido" : item.state();
   }
 
-  private static SimplesTaxation activityOnly(int count, String activity, String classTrib) {
+  private static SimplesTaxation activityOnly(
+      LocalDate date, int count, String activity, String classTrib) {
     List<SimplesTaxation.Item> items = new ArrayList<>();
     for (int number = 1; number <= count; number++) {
       items.add(SimplesTaxation.Item.activityOnly(number, activity, classTrib));
     }
-    return new SimplesTaxation(items);
+    return new SimplesTaxation(date, items);
   }
 
   private static String orDefault(String value, String fallback) {

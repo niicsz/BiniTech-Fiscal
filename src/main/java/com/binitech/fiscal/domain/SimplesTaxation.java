@@ -1,15 +1,24 @@
 package com.binitech.fiscal.domain;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
-public record SimplesTaxation(List<Item> items) {
+public record SimplesTaxation(LocalDate date, List<Item> items) {
 
   public SimplesTaxation {
     items = items == null ? List.of() : List.copyOf(items);
+  }
+
+  public SimplesTaxation(List<Item> items) {
+    this(null, items);
+  }
+
+  public boolean fullyCalculated(int itemCount) {
+    return items.size() == itemCount && items.stream().allMatch(Item::calculated);
   }
 
   public Optional<Item> item(int number) {
