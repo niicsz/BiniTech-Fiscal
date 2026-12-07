@@ -166,6 +166,71 @@ class SimplesTaxationServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "cClassTrib e cAtivSN do produto valem no lugar do padrão da loja; código inválido cai no padrão")
+  void productCodes() {
+    FiscalDocument document = document(JANUARY);
+    List<SaleSnapshot.Item> items =
+        document.getSale().items().stream()
+            .map(
+                item ->
+                    new SaleSnapshot.Item(
+                        item.code(),
+                        item.description(),
+                        item.barcode(),
+                        item.ncm(),
+                        item.cfop(),
+                        item.csosn(),
+                        item.unit(),
+                        item.quantity(),
+                        item.unitPrice(),
+                        item.total(),
+                        item.discount(),
+                        item.surcharge(),
+                        "p1".equals(item.code()) ? "200003" : "20003",
+                        "p1".equals(item.code()) ? "02" : "05"))
+            .toList();
+    SaleSnapshot sale = document.getSale();
+    document.setSale(
+        new SaleSnapshot(
+            sale.tenantId(),
+            sale.saleId(),
+            sale.occurredAt(),
+            sale.consumerCpf(),
+            sale.consumerName(),
+            items,
+            sale.payments()));
+    Issuer issuer = issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75");
+    issuer.setSimplesActivity("01");
+    issuer.setSimplesClassTrib("000001");
+
+    SimplesTaxationService.Outcome outcome =
+        service(
+                request ->
+                    new Result(
+                        List.of(
+                            calculated(1, "10.00", "0.13", "0.28"),
+                            calculated(2, "9.00", "0.11", "0.25"))))
+            .taxationFor(issuer, document);
+
+    Request sent = requests.getFirst();
+    assertThat(sent.items().get(0).classTrib()).isEqualTo("200003");
+    assertThat(sent.items().get(0).activity()).isEqualTo("02");
+    assertThat(sent.items().get(1).classTrib()).isEqualTo("000001");
+    assertThat(sent.items().get(1).activity()).isEqualTo("01");
+    assertThat(outcome.taxation().item(1).orElseThrow().cst()).isEqualTo("200");
+    assertThat(outcome.taxation().item(1).orElseThrow().activity()).isEqualTo("02");
+    assertThat(outcome.taxation().item(2).orElseThrow().classTrib()).isEqualTo("000001");
+
+    SimplesTaxationService.Outcome withoutRates =
+        service(request -> null)
+            .taxationFor(issuer(TaxRegime.SIMPLES_NACIONAL, null, null), document);
+    assertThat(withoutRates.taxation().items())
+        .extracting(SimplesTaxation.Item::activity)
+        .containsExactly("02", "01");
+  }
+
+  @Test
   @DisplayName("Item recusado pela calculadora sai sem gTribSN e o motivo vai para o aviso")
   void partialCalculation() {
     SimplesTaxationService.Outcome outcome =

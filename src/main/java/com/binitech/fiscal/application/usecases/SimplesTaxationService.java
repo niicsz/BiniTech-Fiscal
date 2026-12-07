@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +48,8 @@ public class SimplesTaxationService {
           "FALHA_TECNICA");
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final BigDecimal TOLERANCE = new BigDecimal("0.01");
+  private static final Pattern ACTIVITY = Pattern.compile("^(01|02|03|04|90)$");
+  private static final Pattern CLASS_TRIB = Pattern.compile("^\\d{6}$");
   private static final Logger log = LoggerFactory.getLogger(SimplesTaxationService.class);
 
   private final SimplesCalculatorPort calculator;
@@ -72,10 +75,18 @@ public class SimplesTaxationService {
         && previous.fullyCalculated(items.size())) {
       return new Outcome(previous, null);
     }
-    String activity = orDefault(issuer.getSimplesActivity(), DEFAULT_ACTIVITY);
-    String classTrib = orDefault(issuer.getSimplesClassTrib(), DEFAULT_CLASS_TRIB);
+    String storeActivity = orDefault(issuer.getSimplesActivity(), DEFAULT_ACTIVITY);
+    String storeClassTrib = orDefault(issuer.getSimplesClassTrib(), DEFAULT_CLASS_TRIB);
+    List<Codes> codes =
+        items.stream()
+            .map(
+                item ->
+                    new Codes(
+                        valid(item.simplesActivity(), ACTIVITY, storeActivity),
+                        valid(item.classTrib(), CLASS_TRIB, storeClassTrib)))
+            .toList();
     if (issuer.getSimplesIbsRate() == null || issuer.getSimplesCbsRate() == null) {
-      return new Outcome(activityOnly(date, items.size(), activity, classTrib), MISSING_RATES);
+      return new Outcome(activityOnly(date, codes), MISSING_RATES);
     }
     List<RequestItem> request = new ArrayList<>();
     for (int i = 0; i < items.size(); i++) {
@@ -83,8 +94,8 @@ public class SimplesTaxationService {
       request.add(
           new RequestItem(
               i + 1,
-              activity,
-              classTrib,
+              codes.get(i).activity(),
+              codes.get(i).classTrib(),
               orDefault(item.ncm(), issuer.getDefaultNcm()),
               item.net(),
               issuer.getSimplesIbsRate(),
@@ -102,27 +113,27 @@ public class SimplesTaxationService {
           document.getTenantId(),
           document.getSaleId(),
           e.getMessage());
-      return new Outcome(activityOnly(date, items.size(), activity, classTrib), CALCULATOR_DOWN);
+      return new Outcome(activityOnly(date, codes), CALCULATOR_DOWN);
     }
-    return outcome(date, items.size(), activity, classTrib, result);
+    return outcome(date, codes, result);
   }
 
-  private static Outcome outcome(
-      LocalDate date, int count, String activity, String classTrib, Result result) {
+  private static Outcome outcome(LocalDate date, List<Codes> codes, Result result) {
     Map<Integer, ResultItem> byNumber =
         result.items().stream()
             .collect(Collectors.toMap(ResultItem::number, Function.identity(), (a, b) -> a));
     List<SimplesTaxation.Item> taxed = new ArrayList<>();
     int missing = 0;
     Set<String> reasons = new LinkedHashSet<>();
-    for (int number = 1; number <= count; number++) {
+    for (int number = 1; number <= codes.size(); number++) {
       ResultItem item = byNumber.get(number);
+      Codes code = codes.get(number - 1);
       if (item != null && item.calculated() && complete(item)) {
         taxed.add(
             new SimplesTaxation.Item(
                 number,
-                activity,
-                classTrib,
+                code.activity(),
+                code.classTrib(),
                 item.base(),
                 item.ibsRate(),
                 item.ibsValue(),
@@ -130,7 +141,7 @@ public class SimplesTaxationService {
                 item.cbsValue()));
       } else {
         missing++;
-        taxed.add(SimplesTaxation.Item.activityOnly(number, activity, classTrib));
+        taxed.add(SimplesTaxation.Item.activityOnly(number, code.activity(), code.classTrib()));
         reasons.add(item == null ? "sem resposta" : reason(item));
       }
     }
@@ -177,18 +188,24 @@ public class SimplesTaxationService {
     return KNOWN_STATES.contains(item.state()) ? item.state() : "estado desconhecido";
   }
 
-  private static SimplesTaxation activityOnly(
-      LocalDate date, int count, String activity, String classTrib) {
+  private static SimplesTaxation activityOnly(LocalDate date, List<Codes> codes) {
     List<SimplesTaxation.Item> items = new ArrayList<>();
-    for (int number = 1; number <= count; number++) {
-      items.add(SimplesTaxation.Item.activityOnly(number, activity, classTrib));
+    for (int number = 1; number <= codes.size(); number++) {
+      Codes code = codes.get(number - 1);
+      items.add(SimplesTaxation.Item.activityOnly(number, code.activity(), code.classTrib()));
     }
     return new SimplesTaxation(date, items);
+  }
+
+  private static String valid(String value, Pattern pattern, String fallback) {
+    return value != null && pattern.matcher(value.strip()).matches() ? value.strip() : fallback;
   }
 
   private static String orDefault(String value, String fallback) {
     return value == null || value.isBlank() ? fallback : value;
   }
+
+  private record Codes(String activity, String classTrib) {}
 
   public record Outcome(SimplesTaxation taxation, String warning) {
     static final Outcome NONE = new Outcome(null, null);
