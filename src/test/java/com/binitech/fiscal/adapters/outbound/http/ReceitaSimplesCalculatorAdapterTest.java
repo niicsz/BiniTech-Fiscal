@@ -142,7 +142,9 @@ class ReceitaSimplesCalculatorAdapterTest {
   void serverError() {
     server.expect(requestTo(ENDPOINT)).andRespond(withServerError());
 
-    assertThatThrownBy(() -> adapter.calculate(request()))
+    Request request = request();
+
+    assertThatThrownBy(() -> adapter.calculate(request))
         .isInstanceOf(SimplesCalculatorUnavailableException.class);
   }
 }

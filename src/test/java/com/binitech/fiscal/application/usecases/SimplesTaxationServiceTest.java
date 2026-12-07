@@ -192,6 +192,23 @@ class SimplesTaxationServiceTest {
   }
 
   @Test
+  @DisplayName("Valor que não bate com base × alíquota não entra na nota")
+  void inconsistentValues() {
+    SimplesTaxationService.Outcome outcome =
+        service(
+                request ->
+                    new Result(
+                        List.of(
+                            calculated(1, "10.00", "0.13", "0.28"),
+                            calculated(2, "9.00", "5.00", "0.25"))))
+            .taxationFor(issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75"), document(JANUARY));
+
+    assertThat(outcome.taxation().item(1).orElseThrow().calculated()).isTrue();
+    assertThat(outcome.taxation().item(2).orElseThrow().calculated()).isFalse();
+    assertThat(outcome.warning()).contains("1 item");
+  }
+
+  @Test
   @DisplayName("Calculadora fora do ar não segura a nota: sai só com o cAtivSN e um aviso")
   void calculatorDown() {
     SimplesTaxationService.Outcome outcome =

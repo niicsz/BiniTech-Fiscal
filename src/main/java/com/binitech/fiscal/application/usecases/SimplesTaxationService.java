@@ -11,6 +11,7 @@ import com.binitech.fiscal.domain.SaleSnapshot;
 import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.TaxRegime;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -35,6 +36,8 @@ public class SimplesTaxationService {
 
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
   private static final BigDecimal MAX_RATE = BigDecimal.valueOf(100);
+  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+  private static final BigDecimal TOLERANCE = new BigDecimal("0.01");
   private static final Logger log = LoggerFactory.getLogger(SimplesTaxationService.class);
 
   private final SimplesCalculatorPort calculator;
@@ -131,7 +134,14 @@ public class SimplesTaxationService {
         && amount(item.ibsValue())
         && amount(item.cbsValue())
         && rate(item.ibsRate())
-        && rate(item.cbsRate());
+        && rate(item.cbsRate())
+        && matches(item.base(), item.ibsRate(), item.ibsValue())
+        && matches(item.base(), item.cbsRate(), item.cbsValue());
+  }
+
+  private static boolean matches(BigDecimal base, BigDecimal rate, BigDecimal value) {
+    BigDecimal expected = base.multiply(rate).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+    return expected.subtract(value).abs().compareTo(TOLERANCE) <= 0;
   }
 
   private static boolean amount(BigDecimal value) {
