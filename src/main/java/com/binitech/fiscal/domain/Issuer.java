@@ -1,5 +1,6 @@
 package com.binitech.fiscal.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -22,6 +23,11 @@ public class Issuer {
   private String defaultCsosn;
   private boolean autoIssue;
   private boolean contingencyEnabled;
+  private String simplesActivity;
+  private String simplesClassTrib;
+  private BigDecimal simplesIbsRate;
+  private BigDecimal simplesCbsRate;
+  private String simplesRatesPeriod;
   private StoredCertificate certificate;
   private Instant createdAt;
   private Instant updatedAt;
@@ -193,5 +199,45 @@ public class Issuer {
         && regime != null
         && certificate != null
         && certificate.isValidOn(today);
+  }
+
+  public String getSimplesActivity() {
+    return simplesActivity;
+  }
+
+  public void setSimplesActivity(String simplesActivity) {
+    this.simplesActivity = simplesActivity;
+  }
+
+  public String getSimplesClassTrib() {
+    return simplesClassTrib;
+  }
+
+  public void setSimplesClassTrib(String simplesClassTrib) {
+    this.simplesClassTrib = simplesClassTrib;
+  }
+
+  public BigDecimal getSimplesIbsRate() {
+    return simplesIbsRate;
+  }
+
+  public void setSimplesIbsRate(BigDecimal simplesIbsRate) {
+    this.simplesIbsRate = simplesIbsRate;
+  }
+
+  public BigDecimal getSimplesCbsRate() {
+    return simplesCbsRate;
+  }
+
+  public void setSimplesCbsRate(BigDecimal simplesCbsRate) {
+    this.simplesCbsRate = simplesCbsRate;
+  }
+
+  public String getSimplesRatesPeriod() {
+    return simplesRatesPeriod;
+  }
+
+  public void setSimplesRatesPeriod(String simplesRatesPeriod) {
+    this.simplesRatesPeriod = simplesRatesPeriod;
   }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.binitech.fiscal.adapters.outbound.crypto.AesGcmSecretCipher;
 import com.binitech.fiscal.application.ports.inbound.IssuerUseCase.IssuerCommand;
+import com.binitech.fiscal.application.ports.inbound.IssuerUseCase.SimplesCommand;
 import com.binitech.fiscal.application.ports.outbound.DanfePort;
 import com.binitech.fiscal.application.ports.outbound.FiscalPreferenceRepositoryPort;
 import com.binitech.fiscal.application.ports.outbound.IssuerRepositoryPort;
@@ -207,6 +208,53 @@ class ServicesTest {
           .isInstanceOf(BusinessException.class)
           .hasMessageContaining("outro CNPJ");
     }
+
+    @Test
+    @DisplayName("Salva atividade, cClassTrib e alíquotas efetivas do Simples")
+    void savesSimplesSettings() {
+      service.save("t1", command("11222333000181"));
+
+      Issuer saved =
+          service.saveSimples(
+              "t1",
+              new SimplesCommand(
+                  "01", "000001", new BigDecimal("1.2500"), new BigDecimal("2.75"), "2027-01"));
+
+      assertThat(saved.getSimplesActivity()).isEqualTo("01");
+      assertThat(saved.getSimplesClassTrib()).isEqualTo("000001");
+      assertThat(saved.getSimplesIbsRate()).isEqualByComparingTo("1.25");
+      assertThat(saved.getSimplesCbsRate()).isEqualByComparingTo("2.75");
+      assertThat(saved.getSimplesRatesPeriod()).isEqualTo("2027-01");
+    }
+
+    @Test
+    @DisplayName("Recusa atividade fora da NT, alíquota só de um tributo e mais de 4 casas")
+    void rejectsInvalidSimplesSettings() {
+      service.save("t1", command("11222333000181"));
+
+      assertThatThrownBy(
+              () -> service.saveSimples("t1", new SimplesCommand("05", null, null, null, null)))
+          .isInstanceOf(BusinessException.class)
+          .hasMessageContaining("atividade");
+      assertThatThrownBy(
+              () ->
+                  service.saveSimples(
+                      "t1", new SimplesCommand("01", null, new BigDecimal("1.25"), null, null)))
+          .isInstanceOf(BusinessException.class)
+          .hasMessageContaining("duas alíquotas");
+      assertThatThrownBy(
+              () ->
+                  service.saveSimples(
+                      "t1",
+                      new SimplesCommand(
+                          "01", null, new BigDecimal("1.23456"), new BigDecimal("2"), null)))
+          .isInstanceOf(BusinessException.class)
+          .hasMessageContaining("4 casas");
+      assertThatThrownBy(
+              () -> service.saveSimples("t2", new SimplesCommand("01", null, null, null, null)))
+          .isInstanceOf(BusinessException.class)
+          .hasMessageContaining("dados fiscais");
+    }
   }
 
   @Nested
@@ -224,7 +272,13 @@ class ServicesTest {
       sefaz = new FakeSefaz();
       NfceProcessor processor =
           new NfceProcessor(
-              documents, issuers, (t, e, m, s) -> 1, sefaz, new PlainCipher(), clock) {
+              documents,
+              issuers,
+              (t, e, m, s) -> 1,
+              sefaz,
+              new PlainCipher(),
+              new SimplesTaxationService(request -> null, LocalDate.of(2027, 1, 1)),
+              clock) {
             @Override
             public void processNow(String documentId) {
               processed.add(documentId);

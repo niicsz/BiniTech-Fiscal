@@ -8,6 +8,7 @@ import com.binitech.fiscal.domain.FiscalDocument;
 import com.binitech.fiscal.domain.FiscalStatus;
 import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.SaleSnapshot;
+import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.TaxRegime;
 import java.math.BigDecimal;
@@ -93,6 +94,35 @@ class MongoRepositoriesTest {
     assertThat(loaded.getSale().payments().get(0).method()).isEqualTo("PIX");
     assertThat(loaded.getSale().occurredAt()).isEqualTo(now);
     assertThat(loaded.getTotal()).isEqualByComparingTo("11.00");
+  }
+
+  @Test
+  @DisplayName("Grava e lê o IBS e a CBS do Simples calculados para a nota")
+  void roundTripSimplesTaxation() {
+    FiscalDocument document = document("s2", FiscalStatus.PENDING, now);
+    document.setSimplesTaxation(
+        new SimplesTaxation(
+            List.of(
+                new SimplesTaxation.Item(
+                    1,
+                    "01",
+                    "000001",
+                    new BigDecimal("11.00"),
+                    new BigDecimal("1.25"),
+                    new BigDecimal("0.14"),
+                    new BigDecimal("2.75"),
+                    new BigDecimal("0.30")))));
+    document.setSimplesWarning("aviso");
+    documents.save(document);
+
+    FiscalDocument loaded = documents.findByTenantIdAndSaleId("t1", "s2").orElseThrow();
+
+    SimplesTaxation.Item item = loaded.getSimplesTaxation().item(1).orElseThrow();
+    assertThat(item.activity()).isEqualTo("01");
+    assertThat(item.ibsValue()).isEqualByComparingTo("0.14");
+    assertThat(item.cbsRate()).isEqualByComparingTo("2.75");
+    assertThat(loaded.getSimplesTaxation().cbsTotal()).isEqualByComparingTo("0.30");
+    assertThat(loaded.getSimplesWarning()).isEqualTo("aviso");
   }
 
   @Test

@@ -5,6 +5,7 @@ import com.binitech.fiscal.adapters.inbound.web.generated.model.AddressDTO;
 import com.binitech.fiscal.adapters.inbound.web.generated.model.IssuerDTO;
 import com.binitech.fiscal.adapters.inbound.web.generated.model.IssuerRequestDTO;
 import com.binitech.fiscal.adapters.inbound.web.generated.model.SefazStatusDTO;
+import com.binitech.fiscal.adapters.inbound.web.generated.model.SimplesSettingsDTO;
 import com.binitech.fiscal.application.ports.inbound.IssuerUseCase;
 import com.binitech.fiscal.application.ports.outbound.AddressLookupPort;
 import java.io.IOException;
@@ -49,6 +50,24 @@ public class IssuerController implements IssuerApi {
     } catch (IOException e) {
       throw new UncheckedIOException("Não foi possível ler o certificado enviado.", e);
     }
+  }
+
+  @Override
+  public ResponseEntity<SimplesSettingsDTO> getSimplesSettings() {
+    return issuers
+        .find(CurrentSession.identity().tenantId())
+        .map(WebMapper::simplesSettings)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.noContent().build());
+  }
+
+  @Override
+  public ResponseEntity<SimplesSettingsDTO> saveSimplesSettings(
+      SimplesSettingsDTO simplesSettingsDTO) {
+    String tenantId = CurrentSession.storeAdmin().tenantId();
+    return ResponseEntity.ok(
+        WebMapper.simplesSettings(
+            issuers.saveSimples(tenantId, WebMapper.simplesCommand(simplesSettingsDTO))));
   }
 
   @Override

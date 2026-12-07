@@ -47,6 +47,9 @@ fiscal:
   return-retry-interval: ${FISCAL_RETURN_RETRY_INTERVAL_MS:5000}
   nfce:
     cancel-window-minutes: ${FISCAL_NFCE_CANCEL_WINDOW_MINUTES:30}
+  simples:
+    calculator-url: ${CALCULADORA_SIMPLES_URL:}
+    rtc-start: ${FISCAL_SIMPLES_RTC_START:2027-01-01}
   resp-tec:
     cnpj: ${FISCAL_RESP_TEC_CNPJ:}
     contact: ${FISCAL_RESP_TEC_CONTACT:}

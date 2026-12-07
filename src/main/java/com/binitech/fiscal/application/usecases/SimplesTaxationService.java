@@ -1,0 +1,155 @@
+package com.binitech.fiscal.application.usecases;
+
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.RequestItem;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.Result;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.ResultItem;
+import com.binitech.fiscal.domain.FiscalDocument;
+import com.binitech.fiscal.domain.Issuer;
+import com.binitech.fiscal.domain.SaleSnapshot;
+import com.binitech.fiscal.domain.SimplesTaxation;
+import com.binitech.fiscal.domain.TaxRegime;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class SimplesTaxationService {
+
+  public static final String DEFAULT_ACTIVITY = "01";
+  public static final String DEFAULT_CLASS_TRIB = "000001";
+  static final String MISSING_RATES =
+      "Nota sem o IBS e a CBS do Simples: informe as alíquotas efetivas do mês (PGDAS-D) nos"
+          + " dados fiscais.";
+  static final String CALCULATOR_DOWN =
+      "Nota sem o IBS e a CBS do Simples: a calculadora da Receita não respondeu.";
+
+  private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
+  private static final Logger log = LoggerFactory.getLogger(SimplesTaxationService.class);
+
+  private final SimplesCalculatorPort calculator;
+  private final LocalDate start;
+
+  public SimplesTaxationService(SimplesCalculatorPort calculator, LocalDate start) {
+    this.calculator = calculator;
+    this.start = start;
+  }
+
+  public Outcome taxationFor(Issuer issuer, FiscalDocument document) {
+    if (issuer.getRegime() != TaxRegime.SIMPLES_NACIONAL || document.getIssuedAt() == null) {
+      return Outcome.NONE;
+    }
+    LocalDate date = LocalDate.ofInstant(document.getIssuedAt(), BRASILIA);
+    if (date.isBefore(start)) {
+      return Outcome.NONE;
+    }
+    String activity = orDefault(issuer.getSimplesActivity(), DEFAULT_ACTIVITY);
+    String classTrib = orDefault(issuer.getSimplesClassTrib(), DEFAULT_CLASS_TRIB);
+    List<SaleSnapshot.Item> items = document.getSale().items();
+    if (issuer.getSimplesIbsRate() == null || issuer.getSimplesCbsRate() == null) {
+      return new Outcome(activityOnly(items.size(), activity, classTrib), MISSING_RATES);
+    }
+    List<RequestItem> request = new ArrayList<>();
+    for (int i = 0; i < items.size(); i++) {
+      SaleSnapshot.Item item = items.get(i);
+      request.add(
+          new RequestItem(
+              i + 1,
+              activity,
+              classTrib,
+              orDefault(item.ncm(), issuer.getDefaultNcm()),
+              item.net(),
+              issuer.getSimplesIbsRate(),
+              issuer.getSimplesCbsRate()));
+    }
+    Result result;
+    try {
+      result =
+          calculator.calculate(
+              new SimplesCalculatorPort.Request(
+                  document.getSaleId(), date, issuer.getRegime().crt(), request));
+    } catch (SimplesCalculatorPort.UnavailableException e) {
+      log.warn(
+          "Calculadora do Simples indisponível: tenantId={} saleId={} erro={}",
+          document.getTenantId(),
+          document.getSaleId(),
+          e.getMessage());
+      return new Outcome(activityOnly(items.size(), activity, classTrib), CALCULATOR_DOWN);
+    }
+    return outcome(items.size(), activity, classTrib, result);
+  }
+
+  private static Outcome outcome(int count, String activity, String classTrib, Result result) {
+    Map<Integer, ResultItem> byNumber =
+        result.items().stream()
+            .collect(Collectors.toMap(ResultItem::number, Function.identity(), (a, b) -> a));
+    List<SimplesTaxation.Item> taxed = new ArrayList<>();
+    int missing = 0;
+    Set<String> reasons = new LinkedHashSet<>();
+    for (int number = 1; number <= count; number++) {
+      ResultItem item = byNumber.get(number);
+      if (item != null && item.calculated() && complete(item)) {
+        taxed.add(
+            new SimplesTaxation.Item(
+                number,
+                activity,
+                classTrib,
+                item.base(),
+                item.ibsRate(),
+                item.ibsValue(),
+                item.cbsRate(),
+                item.cbsValue()));
+      } else {
+        missing++;
+        taxed.add(SimplesTaxation.Item.activityOnly(number, activity, classTrib));
+        reasons.add(item == null ? "sem resposta" : reason(item));
+      }
+    }
+    String warning =
+        missing == 0
+            ? null
+            : "IBS e CBS do Simples não calculados em "
+                + missing
+                + (missing == 1 ? " item: " : " itens: ")
+                + String.join("; ", reasons);
+    return new Outcome(new SimplesTaxation(taxed), warning);
+  }
+
+  private static boolean complete(ResultItem item) {
+    return item.base() != null
+        && item.ibsRate() != null
+        && item.ibsValue() != null
+        && item.cbsRate() != null
+        && item.cbsValue() != null;
+  }
+
+  private static String reason(ResultItem item) {
+    if (item.errors() != null && !item.errors().isEmpty()) {
+      return item.errors().getFirst();
+    }
+    return item.state() == null ? "estado desconhecido" : item.state();
+  }
+
+  private static SimplesTaxation activityOnly(int count, String activity, String classTrib) {
+    List<SimplesTaxation.Item> items = new ArrayList<>();
+    for (int number = 1; number <= count; number++) {
+      items.add(SimplesTaxation.Item.activityOnly(number, activity, classTrib));
+    }
+    return new SimplesTaxation(items);
+  }
+
+  private static String orDefault(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value;
+  }
+
+  public record Outcome(SimplesTaxation taxation, String warning) {
+    static final Outcome NONE = new Outcome(null, null);
+  }
+}

@@ -14,6 +14,7 @@ import com.binitech.fiscal.domain.FiscalStatus;
 import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.PreparedNfce;
 import com.binitech.fiscal.domain.SaleSnapshot;
+import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.TaxRegime;
 import com.binitech.fiscal.domain.exception.BusinessException;
@@ -270,6 +271,57 @@ class NfceSigningTest {
     assertThatThrownBy(() -> adapter.inspectCertificate(credentials.pfx(), "errada"))
         .isInstanceOf(BusinessException.class)
         .hasMessageContaining("senha");
+  }
+
+  @Test
+  @DisplayName("NFC-e do Simples leva cAtivSN nos itens e gTribSN só nos itens calculados")
+  void buildsSimplesTaxation() {
+    FiscalDocument document = document("1", null, null);
+    document.setSimplesTaxation(
+        new SimplesTaxation(
+            List.of(
+                new SimplesTaxation.Item(
+                    1,
+                    "01",
+                    "000001",
+                    new BigDecimal("11.00"),
+                    new BigDecimal("1.25"),
+                    new BigDecimal("0.14"),
+                    new BigDecimal("2.7500"),
+                    new BigDecimal("0.30")),
+                SimplesTaxation.Item.activityOnly(2, "01", "000001"))));
+
+    PreparedNfce prepared = adapter.prepare(issuer(), credentials, document);
+
+    assertThat(prepared.signedXml())
+        .contains("<indTot>1</indTot><cAtivSN>01</cAtivSN>")
+        .contains(
+            "<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gTribSN>"
+                + "<gIBSSN><pIBSSN>1.25</pIBSSN><vIBSSN>0.14</vIBSSN></gIBSSN>"
+                + "<gCBSSN><pCBSSN>2.75</pCBSSN><vCBSSN>0.30</vCBSSN></gCBSSN></gTribSN></IBSCBS>")
+        .contains(
+            "<IBSCBSTot><vBCIBSCBS>11.00</vBCIBSCBS><gTribSN><vIBSSN>0.14</vIBSSN>"
+                + "<vCBSSN>0.30</vCBSSN></gTribSN></IBSCBSTot>");
+    assertThat(prepared.signedXml().split("<cAtivSN>01</cAtivSN>", -1)).hasSize(3);
+    assertThat(prepared.signedXml().split("<IBSCBS>", -1)).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("Sem nenhum item calculado a NFC-e do Simples não leva o total do gTribSN")
+  void simplesWithoutCalculatedItems() {
+    FiscalDocument document = document("1", null, null);
+    document.setSimplesTaxation(
+        new SimplesTaxation(
+            List.of(
+                SimplesTaxation.Item.activityOnly(1, "01", "000001"),
+                SimplesTaxation.Item.activityOnly(2, "01", "000001"))));
+
+    PreparedNfce prepared = adapter.prepare(issuer(), credentials, document);
+
+    assertThat(prepared.signedXml())
+        .contains("<cAtivSN>01</cAtivSN>")
+        .doesNotContain("<IBSCBS>")
+        .doesNotContain("<IBSCBSTot>");
   }
 
   @Test
