@@ -144,9 +144,7 @@ class NfeReturnSigningTest {
         .doesNotContain("<qrCode>");
   }
 
-  @Test
-  @DisplayName("Devolução do Simples leva o IBSCBS espelhado da NFC-e e os totais do gTribSN")
-  void mirrorsSimplesGroup() {
+  private static ReturnDocument simplesDocument() {
     ReturnDocument document = document("52998224725", "5102");
     document.setSimplesTaxation(
         new SimplesTaxation(
@@ -160,6 +158,13 @@ class NfeReturnSigningTest {
                     new BigDecimal("0.07"),
                     new BigDecimal("2.75"),
                     new BigDecimal("0.15")))));
+    return document;
+  }
+
+  @Test
+  @DisplayName("Devolução do Simples leva o IBSCBS espelhado da NFC-e e os totais do gTribSN")
+  void mirrorsSimplesGroup() {
+    ReturnDocument document = simplesDocument();
 
     PreparedNfce prepared = adapter.prepareReturn(issuer(), credentials, document);
 
@@ -191,8 +196,7 @@ class NfeReturnSigningTest {
   @Test
   @DisplayName("Gera o DANFE A4 da NF-e de devolução autorizada")
   void rendersReturnDanfe() throws Exception {
-    PreparedNfce prepared =
-        adapter.prepareReturn(issuer(), credentials, document("52998224725", "5102"));
+    PreparedNfce prepared = adapter.prepareReturn(issuer(), credentials, simplesDocument());
     TEnviNFe enviNFe = XmlNfeUtil.xmlToObject(prepared.signedXml(), TEnviNFe.class);
     TProtNFe protocol = new TProtNFe();
     protocol.setVersao("4.00");
