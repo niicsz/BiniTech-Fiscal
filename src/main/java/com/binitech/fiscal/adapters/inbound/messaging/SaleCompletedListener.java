@@ -72,7 +72,9 @@ public class SaleCompletedListener {
       BigDecimal unitPrice,
       BigDecimal total,
       BigDecimal discount,
-      BigDecimal surcharge) {
+      BigDecimal surcharge,
+      String classTrib,
+      String simplesActivity) {
 
     SaleSnapshot.Item toSnapshot() {
       return new SaleSnapshot.Item(
@@ -87,7 +89,9 @@ public class SaleCompletedListener {
           unitPrice,
           total,
           discount,
-          surcharge);
+          surcharge,
+          classTrib,
+          simplesActivity);
     }
   }
 

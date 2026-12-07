@@ -25,7 +25,39 @@ public record SaleSnapshot(
       BigDecimal unitPrice,
       BigDecimal total,
       BigDecimal discount,
-      BigDecimal surcharge) {
+      BigDecimal surcharge,
+      String classTrib,
+      String simplesActivity) {
+
+    public Item(
+        String code,
+        String description,
+        String barcode,
+        String ncm,
+        String cfop,
+        String csosn,
+        String unit,
+        BigDecimal quantity,
+        BigDecimal unitPrice,
+        BigDecimal total,
+        BigDecimal discount,
+        BigDecimal surcharge) {
+      this(
+          code,
+          description,
+          barcode,
+          ncm,
+          cfop,
+          csosn,
+          unit,
+          quantity,
+          unitPrice,
+          total,
+          discount,
+          surcharge,
+          null,
+          null);
+    }
 
     public BigDecimal discountOrZero() {
       return discount == null ? BigDecimal.ZERO : discount;
