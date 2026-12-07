@@ -36,6 +36,15 @@ public class SimplesTaxationService {
 
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
   private static final BigDecimal MAX_RATE = BigDecimal.valueOf(100);
+  private static final int MAX_REASONS = 5;
+  private static final Set<String> KNOWN_STATES =
+      Set.of(
+          "CALCULADO",
+          "NAO_CALCULADO",
+          "NAO_IMPLEMENTADO",
+          "INCONSISTENCIA_ENTRADA",
+          "CALCULO_SIMULADO",
+          "FALHA_TECNICA");
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final BigDecimal TOLERANCE = new BigDecimal("0.01");
   private static final Logger log = LoggerFactory.getLogger(SimplesTaxationService.class);
@@ -133,7 +142,9 @@ public class SimplesTaxationService {
       return null;
     }
     String items = missing == 1 ? " item: " : " itens: ";
-    return "IBS e CBS do Simples não calculados em " + missing + items + String.join("; ", reasons);
+    String shown = reasons.stream().limit(MAX_REASONS).collect(Collectors.joining("; "));
+    String more = reasons.size() > MAX_REASONS ? "; …" : "";
+    return "IBS e CBS do Simples não calculados em " + missing + items + shown + more;
   }
 
   private static boolean complete(ResultItem item) {
@@ -163,7 +174,7 @@ public class SimplesTaxationService {
     if (item.errors() != null && !item.errors().isEmpty()) {
       return item.errors().getFirst();
     }
-    return item.state() == null ? "estado desconhecido" : item.state();
+    return KNOWN_STATES.contains(item.state()) ? item.state() : "estado desconhecido";
   }
 
   private static SimplesTaxation activityOnly(

@@ -217,6 +217,22 @@ class SimplesTaxationServiceTest {
   }
 
   @Test
+  @DisplayName("Estado desconhecido da calculadora não vai cru para o aviso")
+  void unknownStateIsNotEchoed() {
+    SimplesTaxationService.Outcome outcome =
+        service(
+                request ->
+                    new Result(
+                        List.of(
+                            calculated(1, "10.00", "0.13", "0.28"),
+                            new ResultItem(
+                                2, "<script>", null, null, null, null, null, List.of()))))
+            .taxationFor(issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75"), document(JANUARY));
+
+    assertThat(outcome.warning()).contains("estado desconhecido").doesNotContain("<script>");
+  }
+
+  @Test
   @DisplayName("Valor que não bate com base × alíquota não entra na nota")
   void inconsistentValues() {
     SimplesTaxationService.Outcome outcome =
