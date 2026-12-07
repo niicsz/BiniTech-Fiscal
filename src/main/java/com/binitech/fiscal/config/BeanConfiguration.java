@@ -32,6 +32,7 @@ import com.binitech.fiscal.application.ports.outbound.ReturnDocumentRepositoryPo
 import com.binitech.fiscal.application.ports.outbound.SecretCipherPort;
 import com.binitech.fiscal.application.ports.outbound.SefazPort;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
 import com.binitech.fiscal.application.usecases.FiscalPreferenceService;
 import com.binitech.fiscal.application.usecases.IssuerService;
 import com.binitech.fiscal.application.usecases.NfceProcessor;
@@ -149,7 +150,7 @@ public class BeanConfiguration {
       @Value("${fiscal.simples.read-timeout:5s}") Duration readTimeout) {
     if (url == null || url.isBlank()) {
       return request -> {
-        throw new SimplesCalculatorPort.UnavailableException(
+        throw new SimplesCalculatorUnavailableException(
             "CALCULADORA_SIMPLES_URL não configurada.", null);
       };
     }

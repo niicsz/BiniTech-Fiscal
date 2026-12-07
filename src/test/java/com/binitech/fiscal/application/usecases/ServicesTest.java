@@ -231,27 +231,22 @@ class ServicesTest {
     @DisplayName("Recusa atividade fora da NT, alíquota só de um tributo e mais de 4 casas")
     void rejectsInvalidSimplesSettings() {
       service.save("t1", command("11222333000181"));
+      SimplesCommand unknownActivity = new SimplesCommand("05", null, null, null, null);
+      SimplesCommand onlyIbs = new SimplesCommand("01", null, new BigDecimal("1.25"), null, null);
+      SimplesCommand fiveDecimals =
+          new SimplesCommand("01", null, new BigDecimal("1.23456"), BigDecimal.TWO, null);
+      SimplesCommand valid = new SimplesCommand("01", null, null, null, null);
 
-      assertThatThrownBy(
-              () -> service.saveSimples("t1", new SimplesCommand("05", null, null, null, null)))
+      assertThatThrownBy(() -> service.saveSimples("t1", unknownActivity))
           .isInstanceOf(BusinessException.class)
           .hasMessageContaining("atividade");
-      assertThatThrownBy(
-              () ->
-                  service.saveSimples(
-                      "t1", new SimplesCommand("01", null, new BigDecimal("1.25"), null, null)))
+      assertThatThrownBy(() -> service.saveSimples("t1", onlyIbs))
           .isInstanceOf(BusinessException.class)
           .hasMessageContaining("duas alíquotas");
-      assertThatThrownBy(
-              () ->
-                  service.saveSimples(
-                      "t1",
-                      new SimplesCommand(
-                          "01", null, new BigDecimal("1.23456"), new BigDecimal("2"), null)))
+      assertThatThrownBy(() -> service.saveSimples("t1", fiveDecimals))
           .isInstanceOf(BusinessException.class)
           .hasMessageContaining("4 casas");
-      assertThatThrownBy(
-              () -> service.saveSimples("t2", new SimplesCommand("01", null, null, null, null)))
+      assertThatThrownBy(() -> service.saveSimples("t2", valid))
           .isInstanceOf(BusinessException.class)
           .hasMessageContaining("dados fiscais");
     }

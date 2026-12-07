@@ -6,6 +6,7 @@ import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.Request;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.Result;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.ResultItem;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
 import com.binitech.fiscal.domain.FiscalDocument;
 import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.SaleSnapshot;
@@ -181,7 +182,7 @@ class SimplesTaxationServiceTest {
                                 null,
                                 null,
                                 null,
-                                List.of("VSN-021 cClassTrib fora de vigência")))))
+                                List.of("VSN-021")))))
             .taxationFor(issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75"), document(JANUARY));
 
     assertThat(outcome.taxation().item(1).orElseThrow().calculated()).isTrue();
@@ -196,7 +197,7 @@ class SimplesTaxationServiceTest {
     SimplesTaxationService.Outcome outcome =
         service(
                 request -> {
-                  throw new SimplesCalculatorPort.UnavailableException("timeout", null);
+                  throw new SimplesCalculatorUnavailableException("timeout", null);
                 })
             .taxationFor(issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75"), document(JANUARY));
 

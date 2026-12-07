@@ -4,11 +4,13 @@ import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.RequestItem;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.Result;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.ResultItem;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
 import com.binitech.fiscal.domain.FiscalDocument;
 import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.SaleSnapshot;
 import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.TaxRegime;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -32,6 +34,7 @@ public class SimplesTaxationService {
       "Nota sem o IBS e a CBS do Simples: a calculadora da Receita não respondeu.";
 
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
+  private static final BigDecimal MAX_RATE = BigDecimal.valueOf(100);
   private static final Logger log = LoggerFactory.getLogger(SimplesTaxationService.class);
 
   private final SimplesCalculatorPort calculator;
@@ -75,7 +78,7 @@ public class SimplesTaxationService {
           calculator.calculate(
               new SimplesCalculatorPort.Request(
                   document.getSaleId(), date, issuer.getRegime().crt(), request));
-    } catch (SimplesCalculatorPort.UnavailableException e) {
+    } catch (SimplesCalculatorUnavailableException e) {
       log.warn(
           "Calculadora do Simples indisponível: tenantId={} saleId={} erro={}",
           document.getTenantId(),
@@ -112,22 +115,31 @@ public class SimplesTaxationService {
         reasons.add(item == null ? "sem resposta" : reason(item));
       }
     }
-    String warning =
-        missing == 0
-            ? null
-            : "IBS e CBS do Simples não calculados em "
-                + missing
-                + (missing == 1 ? " item: " : " itens: ")
-                + String.join("; ", reasons);
-    return new Outcome(new SimplesTaxation(taxed), warning);
+    return new Outcome(new SimplesTaxation(taxed), warning(missing, reasons));
+  }
+
+  private static String warning(int missing, Set<String> reasons) {
+    if (missing == 0) {
+      return null;
+    }
+    String items = missing == 1 ? " item: " : " itens: ";
+    return "IBS e CBS do Simples não calculados em " + missing + items + String.join("; ", reasons);
   }
 
   private static boolean complete(ResultItem item) {
-    return item.base() != null
-        && item.ibsRate() != null
-        && item.ibsValue() != null
-        && item.cbsRate() != null
-        && item.cbsValue() != null;
+    return amount(item.base())
+        && amount(item.ibsValue())
+        && amount(item.cbsValue())
+        && rate(item.ibsRate())
+        && rate(item.cbsRate());
+  }
+
+  private static boolean amount(BigDecimal value) {
+    return value != null && value.signum() >= 0;
+  }
+
+  private static boolean rate(BigDecimal value) {
+    return amount(value) && value.compareTo(MAX_RATE) <= 0;
   }
 
   private static String reason(ResultItem item) {

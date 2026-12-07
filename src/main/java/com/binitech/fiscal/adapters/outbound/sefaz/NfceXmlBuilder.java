@@ -535,7 +535,7 @@ public class NfceXmlBuilder {
   }
 
   static String rate(BigDecimal value) {
-    int scale = Math.max(2, Math.min(4, value.stripTrailingZeros().scale()));
+    int scale = Math.clamp(value.stripTrailingZeros().scale(), 2, 4);
     return value.setScale(scale, RoundingMode.HALF_UP).toPlainString();
   }
 

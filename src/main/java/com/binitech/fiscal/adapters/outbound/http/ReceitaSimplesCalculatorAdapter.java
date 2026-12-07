@@ -1,20 +1,22 @@
 package com.binitech.fiscal.adapters.outbound.http;
 
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 public class ReceitaSimplesCalculatorAdapter implements SimplesCalculatorPort {
 
-  static final String PATH = "/calculadora/observabilidade/simples-nacional";
   private static final String VERSION = "1.0.0";
   private static final String NFCE = "65";
+  private static final Pattern ERROR_CODE = Pattern.compile("^[A-Z]{2,4}-\\d{3}$");
 
   private final RestClient client;
 
@@ -36,18 +38,19 @@ public class ReceitaSimplesCalculatorAdapter implements SimplesCalculatorPort {
       ResponseBody response =
           client
               .post()
-              .uri(PATH)
+              .uri("/calculadora/{modo}/simples-nacional", "observabilidade")
               .contentType(MediaType.APPLICATION_JSON)
               .body(body)
               .retrieve()
               .body(ResponseBody.class);
       if (response == null || response.objetos() == null) {
-        throw new UnavailableException("A calculadora do Simples respondeu sem itens.", null);
+        throw new SimplesCalculatorUnavailableException(
+            "A calculadora do Simples respondeu sem itens.", null);
       }
       return new Result(
           response.objetos().stream().map(ReceitaSimplesCalculatorAdapter::result).toList());
     } catch (RestClientException e) {
-      throw new UnavailableException("A calculadora do Simples não respondeu.", e);
+      throw new SimplesCalculatorUnavailableException("A calculadora do Simples não respondeu.", e);
     }
   }
 
@@ -68,10 +71,7 @@ public class ReceitaSimplesCalculatorAdapter implements SimplesCalculatorPort {
     List<String> errors =
         object.erros() == null
             ? List.of()
-            : object.erros().stream()
-                .map(error -> error.code() + " " + (error.detail() == null ? "" : error.detail()))
-                .map(String::trim)
-                .toList();
+            : object.erros().stream().map(ReceitaSimplesCalculatorAdapter::errorCode).toList();
     return new ResultItem(
         object.nObj() == null ? 0 : object.nObj(),
         object.estadoItem(),
@@ -81,6 +81,11 @@ public class ReceitaSimplesCalculatorAdapter implements SimplesCalculatorPort {
         trib == null ? null : trib.pCBSSN(),
         trib == null ? null : trib.vCBSSN(),
         errors);
+  }
+
+  private static String errorCode(ErrorBody error) {
+    String code = error.code();
+    return code != null && ERROR_CODE.matcher(code).matches() ? code : "erro não identificado";
   }
 
   private static String plain(BigDecimal value) {

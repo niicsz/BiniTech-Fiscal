@@ -35,10 +35,4 @@ public interface SimplesCalculatorPort {
       return "CALCULADO".equals(state);
     }
   }
-
-  class UnavailableException extends RuntimeException {
-    public UnavailableException(String message, Throwable cause) {
-      super(message, cause);
-    }
-  }
 }

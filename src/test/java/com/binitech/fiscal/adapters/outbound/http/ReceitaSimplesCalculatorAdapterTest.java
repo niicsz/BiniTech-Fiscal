@@ -9,10 +9,10 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.Request;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.RequestItem;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort.Result;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +27,7 @@ import org.springframework.web.client.RestClient;
 class ReceitaSimplesCalculatorAdapterTest {
 
   private static final String URL = "http://calculadora-simples:8082/api";
+  private static final String ENDPOINT = URL + "/calculadora/observabilidade/simples-nacional";
 
   private MockRestServiceServer server;
   private ReceitaSimplesCalculatorAdapter adapter;
@@ -58,7 +59,7 @@ class ReceitaSimplesCalculatorAdapterTest {
   @DisplayName("Manda a operação no leiaute da calculadora e lê o estado e os valores do item")
   void calculates() {
     server
-        .expect(requestTo(URL + ReceitaSimplesCalculatorAdapter.PATH))
+        .expect(requestTo(ENDPOINT))
         .andExpect(method(HttpMethod.POST))
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.id").value("sale-1"))
@@ -112,7 +113,7 @@ class ReceitaSimplesCalculatorAdapterTest {
   @DisplayName("Erros por item chegam com o código VSN")
   void readsItemErrors() {
     server
-        .expect(requestTo(URL + ReceitaSimplesCalculatorAdapter.PATH))
+        .expect(requestTo(ENDPOINT))
         .andRespond(
             withSuccess(
                 """
@@ -133,17 +134,15 @@ class ReceitaSimplesCalculatorAdapterTest {
     Result result = adapter.calculate(request());
 
     assertThat(result.items().getFirst().calculated()).isFalse();
-    assertThat(result.items().getFirst().errors()).containsExactly("VSN-021 fora de vigência");
+    assertThat(result.items().getFirst().errors()).containsExactly("VSN-021");
   }
 
   @Test
   @DisplayName("Falha HTTP vira calculadora indisponível")
   void serverError() {
-    server
-        .expect(requestTo(URL + ReceitaSimplesCalculatorAdapter.PATH))
-        .andRespond(withServerError());
+    server.expect(requestTo(ENDPOINT)).andRespond(withServerError());
 
     assertThatThrownBy(() -> adapter.calculate(request()))
-        .isInstanceOf(SimplesCalculatorPort.UnavailableException.class);
+        .isInstanceOf(SimplesCalculatorUnavailableException.class);
   }
 }
