@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.swconsultoria.nfe.schemas.TEnviNFe;
 import br.com.swconsultoria.nfe.schemas.TNFe;
-import br.com.swconsultoria.nfe.util.XmlNfeUtil;
 import com.binitech.fiscal.application.ports.outbound.SefazPort.Credentials;
 import com.binitech.fiscal.config.SchemaDirectory;
 import com.binitech.fiscal.domain.Address;
@@ -26,7 +25,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import javax.xml.XMLConstants;
+import javax.xml.bind.JAXBContext;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.stream.XMLInputFactory;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.SchemaFactory;
 import org.junit.jupiter.api.BeforeAll;
@@ -279,7 +280,7 @@ class NfceSigningTest {
     String xml = withSimplesNacionalFields(prepared.signedXml(), "01");
     validateEnviNFe(xml);
 
-    TNFe.InfNFe infNFe = XmlNfeUtil.xmlToObject(xml, TEnviNFe.class).getNFe().get(0).getInfNFe();
+    TNFe.InfNFe infNFe = unmarshal(xml).getNFe().get(0).getInfNFe();
     assertThat(infNFe.getDet())
         .allSatisfy(det -> assertThat(det.getProd().getCAtivSN()).isEqualTo("01"));
     assertThat(infNFe.getTotal().getIBSCBSTot().getGTribSN().getVIBSSN()).isEqualTo("0.20");
@@ -352,6 +353,16 @@ class NfceSigningTest {
     Element element = doc.createElementNS(NFE_NS, name);
     element.setTextContent(value);
     return element;
+  }
+
+  private static TEnviNFe unmarshal(String xml) throws Exception {
+    XMLInputFactory inputs = XMLInputFactory.newFactory();
+    inputs.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+    inputs.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+    return JAXBContext.newInstance(TEnviNFe.class)
+        .createUnmarshaller()
+        .unmarshal(inputs.createXMLStreamReader(new StringReader(xml)), TEnviNFe.class)
+        .getValue();
   }
 
   private static void validateEnviNFe(String xml) throws Exception {
