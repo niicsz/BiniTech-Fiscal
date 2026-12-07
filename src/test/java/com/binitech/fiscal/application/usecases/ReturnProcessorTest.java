@@ -19,6 +19,7 @@ import com.binitech.fiscal.domain.ReturnStatus;
 import com.binitech.fiscal.domain.SaleSnapshot;
 import com.binitech.fiscal.domain.SefazOutcome;
 import com.binitech.fiscal.domain.SefazOutcome.Kind;
+import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.TaxRegime;
 import com.binitech.fiscal.domain.exception.BusinessException;
@@ -178,6 +179,57 @@ class ReturnProcessorTest {
     assertThat(result.getAuthorizedXml()).isEqualTo("<nfeProc/>");
     assertThat(sequenceKeys).containsExactly("55:3");
     assertThat(sefaz.cancelCalls).isZero();
+  }
+
+  @Test
+  @DisplayName("Devolução de nota do Simples com IBS e CBS espelha o grupo do item da NFC-e")
+  void mirrorsSimplesTaxation() {
+    FiscalDocument nfce = original(FiscalStatus.AUTHORIZED, clock.instant().minusSeconds(60));
+    nfce.setSale(
+        new SaleSnapshot(
+            "t1",
+            "s1",
+            clock.instant(),
+            null,
+            null,
+            List.of(
+                new SaleSnapshot.Item(
+                    "p1",
+                    "Arroz",
+                    null,
+                    "10063021",
+                    "5102",
+                    "102",
+                    "UN",
+                    new BigDecimal("2"),
+                    new BigDecimal("27.90"),
+                    new BigDecimal("55.80"),
+                    null,
+                    null)),
+            List.of()));
+    nfce.setSimplesTaxation(
+        new SimplesTaxation(
+            List.of(
+                new SimplesTaxation.Item(
+                    1,
+                    "01",
+                    "000001",
+                    new BigDecimal("55.80"),
+                    new BigDecimal("1.25"),
+                    new BigDecimal("0.70"),
+                    new BigDecimal("2.75"),
+                    new BigDecimal("1.53")))));
+    documents.save(nfce);
+    ReturnDocument document = waiting("r1", false);
+    sefaz.authorizeResults.add(authorized());
+
+    ReturnDocument result = run(document);
+
+    assertThat(result.getStatus()).isEqualTo(ReturnStatus.AUTHORIZED);
+    SimplesTaxation.Item item = result.getSimplesTaxation().item(1).orElseThrow();
+    assertThat(item.base()).isEqualByComparingTo("27.90");
+    assertThat(item.ibsValue()).isEqualByComparingTo("0.35");
+    assertThat(item.cbsValue()).isEqualByComparingTo("0.77");
   }
 
   @Test

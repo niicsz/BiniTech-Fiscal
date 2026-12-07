@@ -7,6 +7,7 @@ public class ReturnDocument extends SefazDocument {
   private ReturnSnapshot snapshot;
   private String referencedChave;
   private Integer referencedNumero;
+  private SimplesTaxation simplesTaxation;
 
   public String getReturnId() {
     return returnId;
@@ -46,5 +47,13 @@ public class ReturnDocument extends SefazDocument {
 
   public void setReferencedNumero(Integer referencedNumero) {
     this.referencedNumero = referencedNumero;
+  }
+
+  public SimplesTaxation getSimplesTaxation() {
+    return simplesTaxation;
+  }
+
+  public void setSimplesTaxation(SimplesTaxation simplesTaxation) {
+    this.simplesTaxation = simplesTaxation;
   }
 }

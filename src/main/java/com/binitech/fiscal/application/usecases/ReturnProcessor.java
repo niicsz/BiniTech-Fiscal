@@ -14,6 +14,7 @@ import com.binitech.fiscal.domain.PreparedNfce;
 import com.binitech.fiscal.domain.ReturnDocument;
 import com.binitech.fiscal.domain.ReturnStatus;
 import com.binitech.fiscal.domain.SefazOutcome;
+import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.exception.BusinessException;
 import com.binitech.fiscal.domain.exception.SefazCommunicationException;
 import java.nio.charset.StandardCharsets;
@@ -165,6 +166,7 @@ public class ReturnProcessor {
     }
     document.setReferencedChave(original.getChave());
     document.setReferencedNumero(original.getNumero());
+    document.setSimplesTaxation(mirrorSimples(original, document));
     if (canCancelOriginal(document, original) && cancelOriginal(issuer, credentials, original)) {
       finish(
           document,
@@ -175,6 +177,14 @@ public class ReturnProcessor {
     document.setStatus(ReturnStatus.PENDING);
     document.setLastError(null);
     processPending(issuer, credentials, document);
+  }
+
+  private static SimplesTaxation mirrorSimples(FiscalDocument original, ReturnDocument document) {
+    SimplesTaxation taxation = original.getSimplesTaxation();
+    if (taxation == null || original.getSale() == null || document.getSnapshot() == null) {
+      return null;
+    }
+    return taxation.mirror(original.getSale().items(), document.getSnapshot().items());
   }
 
   private boolean canCancelOriginal(ReturnDocument document, FiscalDocument original) {

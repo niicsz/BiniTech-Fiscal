@@ -169,20 +169,29 @@ public class NfceXmlBuilder {
     infNFe.setDest(returnDest(issuer, document, homologation));
 
     ReturnSnapshot snapshot = document.getSnapshot();
+    SimplesTaxation simples = document.getSimplesTaxation();
     Totals totals = new Totals();
     int index = 0;
     for (SaleSnapshot.Item item : snapshot.items()) {
       Prod prod = prod(issuer, item, false);
       prod.setCFOP(returnCfop(firstText(item.cfop(), issuer.getDefaultCfop(), "5102")));
+      Imposto imposto = returnImposto();
+      if (simples != null) {
+        simples.item(index + 1).ifPresent(tax -> applySimples(prod, imposto, tax));
+      }
       Det det = new Det();
       det.setNItem(String.valueOf(index + 1));
       det.setProd(prod);
-      det.setImposto(returnImposto());
+      det.setImposto(imposto);
       infNFe.getDet().add(det);
       totals.add(item);
       index++;
     }
-    infNFe.setTotal(totals.toTotal());
+    Total total = totals.toTotal();
+    if (simples != null && simples.hasCalculatedItems()) {
+      total.setIBSCBSTot(simplesTotal(simples));
+    }
+    infNFe.setTotal(total);
     Transp transp = new Transp();
     transp.setModFrete("9");
     infNFe.setTransp(transp);
