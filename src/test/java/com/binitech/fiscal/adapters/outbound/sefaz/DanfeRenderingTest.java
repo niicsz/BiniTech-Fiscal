@@ -21,6 +21,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,10 +36,11 @@ class DanfeRenderingTest {
     java.nio.file.Files.write(java.nio.file.Path.of("target", "danfe-nfce-exemplo.pdf"), pdf);
     assertThat(pdf).hasSizeGreaterThan(1000);
     assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+    assertThat(text(pdf)).contains("Loja Teste Ltda").doesNotContain("(+) CBS");
   }
 
   @Test
-  @DisplayName("Cupom da NFC-e do Simples com cAtivSN, IBSCBS e IBSCBSTot continua saindo")
+  @DisplayName("Cupom da NFC-e do Simples imprime o IBS e a CBS do gTribSN")
   void rendersSimplesDanfePdf() throws Exception {
     byte[] pdf =
         render(
@@ -54,8 +57,15 @@ class DanfeRenderingTest {
                         new BigDecimal("2.75"),
                         new BigDecimal("0.52")))));
 
-    assertThat(pdf).hasSizeGreaterThan(1000);
+    java.nio.file.Files.write(java.nio.file.Path.of("target", "danfe-nfce-simples.pdf"), pdf);
     assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+    assertThat(text(pdf)).contains("(+) CBS R$ 0,52", "(+) IBS R$ 0,24");
+  }
+
+  private static String text(byte[] pdf) throws Exception {
+    try (PDDocument document = PDDocument.load(pdf)) {
+      return new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+    }
   }
 
   private static byte[] render(TaxRegime regime, SimplesTaxation simples) throws Exception {
@@ -123,6 +133,6 @@ class DanfeRenderingTest {
     protocol.setInfProt(infProt);
     String nfeProc = XmlNfeUtil.criaNfeProc(enviNFe, protocol);
 
-    return new JasperDanfeAdapter().render(nfeProc, prepared.urlChave());
+    return new HtmlDanfeAdapter().render(nfeProc);
   }
 }

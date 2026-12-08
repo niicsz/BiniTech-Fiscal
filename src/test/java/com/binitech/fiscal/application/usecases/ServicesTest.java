@@ -421,7 +421,7 @@ class ServicesTest {
   static DanfePort danfe(byte[] pdf) {
     return new DanfePort() {
       @Override
-      public byte[] render(String xml, String urlConsulta) {
+      public byte[] render(String xml) {
         return pdf;
       }
 

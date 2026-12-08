@@ -19,9 +19,7 @@
     <springdoc.version>3.2.0</springdoc.version>
     <openapi-generator.version>7.27.0</openapi-generator.version>
     <rabbit-amqp-client.version>5.37.1</rabbit-amqp-client.version>
-    <java-nfe.version>4.3.1</java-nfe.version>
-    <jasper.version>6.20.6</jasper.version>
-    <zxing.version>3.2.1</zxing.version>
+    <java-nfe.version>4.3.3</java-nfe.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -56,11 +54,6 @@
       </exclusions>
     </dependency>
     <dependency><groupId>xalan</groupId><artifactId>serializer</artifactId></dependency>
-    <dependency><groupId>net.sf.jasperreports</groupId><artifactId>jasperreports</artifactId><version>${jasper.version}</version></dependency>
-    <dependency><groupId>net.sf.jasperreports</groupId><artifactId>jasperreports-fonts</artifactId><version>${jasper.version}</version></dependency>
-    <dependency><groupId>net.sourceforge.barbecue</groupId><artifactId>barbecue</artifactId><version>1.5-beta1</version></dependency>
-    <dependency><groupId>com.google.zxing</groupId><artifactId>core</artifactId><version>${zxing.version}</version></dependency>
-    <dependency><groupId>com.google.zxing</groupId><artifactId>javase</artifactId><version>${zxing.version}</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-mongodb-test</artifactId><scope>test</scope></dependency>

@@ -208,7 +208,7 @@ public class NfceService implements NfceUseCase {
     if (xml == null) {
       throw new BusinessException("A NFC-e ainda não foi autorizada pela SEFAZ.");
     }
-    return danfe.render(xml, document.getUrlChave());
+    return danfe.render(xml);
   }
 
   private void processAsync(FiscalDocument document) {

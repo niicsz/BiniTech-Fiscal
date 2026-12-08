@@ -210,7 +210,7 @@ class NfeReturnSigningTest {
     infProt.setXMotivo("Autorizado o uso da NF-e");
     protocol.setInfProt(infProt);
 
-    byte[] pdf = new JasperDanfeAdapter().renderNfe(XmlNfeUtil.criaNfeProc(enviNFe, protocol));
+    byte[] pdf = new HtmlDanfeAdapter().renderNfe(XmlNfeUtil.criaNfeProc(enviNFe, protocol));
 
     java.nio.file.Files.write(java.nio.file.Path.of("target", "danfe-nfe-devolucao.pdf"), pdf);
     assertThat(pdf).hasSizeGreaterThan(1000);
