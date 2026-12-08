@@ -52,7 +52,7 @@
 <body th:classappend="${qrCodeLateral} ? '' : 'estreito'"
       th:style="${margemLateralMm != null} ? 'padding-left: ' + ${margemLateralMm} + 'mm; padding-right: ' + ${margemLateralMm} + 'mm'">
 
-<table>
+<table role="presentation">
     <tr>
         <td class="logo" th:if="${logo != null}"><img th:src="${logo}" alt="logo" /></td>
         <td class="emitente">
@@ -90,7 +90,7 @@
     </tbody>
 </table>
 
-<table class="totais divisao">
+<table role="presentation" class="totais divisao">
     <tr><td>Qtde. total de itens</td><td class="num" th:text="${#lists.size(danfe.itens)}">1</td></tr>
     <tr><td>Valor total R$</td><td class="num" th:text="${fmt.valor(danfe.icmsTot.vProd)}">0,00</td></tr>
     <tr th:if="${fmt.naoZero(danfe.icmsTot.vFrete)}"><td>Frete R$</td><td class="num" th:text="${fmt.valor(danfe.icmsTot.vFrete)}">0,00</td></tr>
@@ -101,7 +101,7 @@
 
 <th:block th:if="${danfe.exibirIbsCbsIs}">
     <div class="linha-pontilhada"></div>
-    <table class="totais tributos">
+    <table role="presentation" class="totais tributos">
         <tr><td class="rotulo">(+) CBS R$</td><td class="num" th:text="${fmt.valor(fmt.primeiro(xml.valor('//infNFe/total/IBSCBSTot/gTribSN/vCBSSN'), fmt.primeiro(danfe.cbsTotal, '0')))}">0,00</td></tr>
         <tr><td class="rotulo">(+) IBS R$</td><td class="num" th:text="${fmt.valor(fmt.primeiro(xml.valor('//infNFe/total/IBSCBSTot/gTribSN/vIBSSN'), fmt.primeiro(danfe.ibsTotal, '0')))}">0,00</td></tr>
         <tr th:if="${danfe.exibirLinhaIs}"><td class="rotulo">(+) IS R$</td><td class="num" th:text="${fmt.valor(danfe.isTot.vIS)}">0,00</td></tr>
@@ -109,11 +109,11 @@
     <div class="linha-pontilhada"></div>
 </th:block>
 
-<table class="totais">
+<table role="presentation" class="totais">
     <tr class="negrito" th:if="${danfe.exibirAcrescimoDesconto}"><td>Valor a Pagar R$</td><td class="num" th:text="${fmt.valor(danfe.icmsTot.vNF)}">0,00</td></tr>
 </table>
 
-<table class="totais divisao">
+<table role="presentation" class="totais divisao">
     <tr><td>FORMA PAGAMENTO</td><td class="num">VALOR PAGO R$</td></tr>
     <tr th:each="pagamento : ${danfe.pagamentos}">
         <td th:text="${fmt.formaPagamento(pagamento.tPag, pagamento.xPag)}">Dinheiro</td>
@@ -128,7 +128,7 @@
     <div class="chave" th:text="${fmt.chave(danfe.chave)}">0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000</div>
 </div>
 
-<table class="divisao">
+<table role="presentation" class="divisao">
     <tr>
         <td class="qr-lateral" th:if="${qrCodeLateral and qrCode != null}"><img th:src="${qrCode}" alt="QR Code" /></td>
         <td class="identificacao" th:classappend="${qrCodeLateral} ? '' : 'centro'">
