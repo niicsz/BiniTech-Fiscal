@@ -4,6 +4,7 @@ import com.binitech.fiscal.domain.Address;
 import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.SefazOutcome;
 import com.binitech.fiscal.domain.TaxRegime;
+import java.math.BigDecimal;
 import java.util.Optional;
 
 public interface IssuerUseCase {
@@ -15,6 +16,15 @@ public interface IssuerUseCase {
   Issuer uploadCertificate(String tenantId, byte[] pfx, String password);
 
   SefazOutcome sefazStatus(String tenantId);
+
+  Issuer saveSimples(String tenantId, SimplesCommand command);
+
+  record SimplesCommand(
+      String activity,
+      String classTrib,
+      BigDecimal ibsRate,
+      BigDecimal cbsRate,
+      String ratesPeriod) {}
 
   record IssuerCommand(
       String cnpj,

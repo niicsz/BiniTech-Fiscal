@@ -6,6 +6,8 @@ public class FiscalDocument extends SefazDocument {
 
   private FiscalStatus status;
   private SaleSnapshot sale;
+  private SimplesTaxation simplesTaxation;
+  private String simplesWarning;
   private String tpEmis;
   private String qrCode;
   private String urlChave;
@@ -93,5 +95,21 @@ public class FiscalDocument extends SefazDocument {
 
   public void setCancelledAt(Instant cancelledAt) {
     this.cancelledAt = cancelledAt;
+  }
+
+  public SimplesTaxation getSimplesTaxation() {
+    return simplesTaxation;
+  }
+
+  public void setSimplesTaxation(SimplesTaxation simplesTaxation) {
+    this.simplesTaxation = simplesTaxation;
+  }
+
+  public String getSimplesWarning() {
+    return simplesWarning;
+  }
+
+  public void setSimplesWarning(String simplesWarning) {
+    this.simplesWarning = simplesWarning;
   }
 }

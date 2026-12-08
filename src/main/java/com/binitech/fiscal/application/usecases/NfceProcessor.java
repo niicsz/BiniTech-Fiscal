@@ -55,6 +55,7 @@ public class NfceProcessor {
   private final NumberSequencePort sequences;
   private final SefazPort sefaz;
   private final SecretCipherPort cipher;
+  private final SimplesTaxationService simplesTaxation;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
@@ -64,12 +65,14 @@ public class NfceProcessor {
       NumberSequencePort sequences,
       SefazPort sefaz,
       SecretCipherPort cipher,
+      SimplesTaxationService simplesTaxation,
       Clock clock) {
     this.documents = documents;
     this.issuers = issuers;
     this.sequences = sequences;
     this.sefaz = sefaz;
     this.cipher = cipher;
+    this.simplesTaxation = simplesTaxation;
     this.clock = clock;
   }
 
@@ -335,6 +338,9 @@ public class NfceProcessor {
       Issuer issuer, Credentials credentials, FiscalDocument document, String tpEmis) {
     document.setTpEmis(tpEmis);
     document.setIssuedAt(clock.instant());
+    SimplesTaxationService.Outcome simples = simplesTaxation.taxationFor(issuer, document);
+    document.setSimplesTaxation(simples.taxation());
+    document.setSimplesWarning(simples.warning());
     PreparedNfce prepared = sefaz.prepare(issuer, credentials, document);
     document.setChave(prepared.chave());
     document.setSignedXml(prepared.signedXml());

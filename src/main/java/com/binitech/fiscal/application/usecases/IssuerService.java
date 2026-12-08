@@ -12,6 +12,7 @@ import com.binitech.fiscal.domain.SefazOutcome;
 import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.exception.BusinessException;
 import com.binitech.fiscal.domain.exception.SefazCommunicationException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -29,6 +30,10 @@ public class IssuerService implements IssuerUseCase {
   private static final Pattern CNPJ = Pattern.compile("^[0-9A-Z]{12}\\d{2}$");
   private static final Pattern UF = Pattern.compile("^[A-Z]{2}$");
   private static final int MAX_CERTIFICATE_BYTES = 50 * 1024;
+  private static final Pattern SIMPLES_ACTIVITY = Pattern.compile("^(01|02|03|04|90)$");
+  private static final Pattern CLASS_TRIB = Pattern.compile("^\\d{6}$");
+  private static final Pattern PERIOD = Pattern.compile("^\\d{4}-(0[1-9]|1[0-2])$");
+  private static final BigDecimal MAX_RATE = BigDecimal.valueOf(100);
 
   private final IssuerRepositoryPort issuers;
   private final SefazPort sefaz;
@@ -113,6 +118,57 @@ public class IssuerService implements IssuerUseCase {
     }
     issuer.setUpdatedAt(clock.instant());
     return issuers.save(issuer);
+  }
+
+  @Override
+  public Issuer saveSimples(String tenantId, SimplesCommand command) {
+    Issuer issuer =
+        issuers
+            .findByTenantId(tenantId)
+            .orElseThrow(
+                () ->
+                    new BusinessException(
+                        "Salve os dados fiscais da loja antes dos dados do Simples Nacional."));
+    String activity = trimToNull(command.activity());
+    if (activity != null && !SIMPLES_ACTIVITY.matcher(activity).matches()) {
+      throw new BusinessException(
+          "Código de atividade do Simples inválido. Use 01, 02, 03, 04 ou 90 (NT 2026.005).");
+    }
+    String classTrib = trimToNull(command.classTrib());
+    if (classTrib != null && !CLASS_TRIB.matcher(classTrib).matches()) {
+      throw new BusinessException("A classificação tributária (cClassTrib) deve ter 6 dígitos.");
+    }
+    BigDecimal ibsRate = rate(command.ibsRate(), "IBS");
+    BigDecimal cbsRate = rate(command.cbsRate(), "CBS");
+    if ((ibsRate == null) != (cbsRate == null)) {
+      throw new BusinessException("Informe as duas alíquotas efetivas, do IBS e da CBS.");
+    }
+    String period = trimToNull(command.ratesPeriod());
+    if (period != null && !PERIOD.matcher(period).matches()) {
+      throw new BusinessException("O mês das alíquotas deve estar no formato AAAA-MM.");
+    }
+    issuer.setSimplesActivity(activity);
+    issuer.setSimplesClassTrib(classTrib);
+    issuer.setSimplesIbsRate(ibsRate);
+    issuer.setSimplesCbsRate(cbsRate);
+    issuer.setSimplesRatesPeriod(ibsRate == null ? null : period);
+    issuer.setUpdatedAt(clock.instant());
+    return issuers.save(issuer);
+  }
+
+  private static BigDecimal rate(BigDecimal value, String tax) {
+    if (value == null) {
+      return null;
+    }
+    BigDecimal normalized = value.stripTrailingZeros();
+    if (normalized.signum() < 0 || normalized.compareTo(MAX_RATE) > 0) {
+      throw new BusinessException("A alíquota efetiva da " + tax + " deve estar entre 0 e 100%.");
+    }
+    if (normalized.scale() > 4) {
+      throw new BusinessException(
+          "A alíquota efetiva da " + tax + " aceita no máximo 4 casas decimais.");
+    }
+    return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
   }
 
   @Override

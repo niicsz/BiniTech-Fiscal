@@ -73,6 +73,11 @@ class NfceProcessorTest {
             (tenant, env, model, serie) -> ++sequence[0],
             sefaz,
             new PlainCipher(),
+            new SimplesTaxationService(
+                request -> {
+                  throw new AssertionError("Calculadora não deveria ser chamada antes de 2027");
+                },
+                LocalDate.of(2027, 1, 1)),
             clock);
   }
 

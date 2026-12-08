@@ -5,6 +5,7 @@ import br.com.swconsultoria.nfe.dom.enuns.DocumentoEnum;
 import br.com.swconsultoria.nfe.schemas.TEnderEmi;
 import br.com.swconsultoria.nfe.schemas.TEndereco;
 import br.com.swconsultoria.nfe.schemas.TEnviNFe;
+import br.com.swconsultoria.nfe.schemas.TIBSCBSMonoTot;
 import br.com.swconsultoria.nfe.schemas.TInfRespTec;
 import br.com.swconsultoria.nfe.schemas.TNFe;
 import br.com.swconsultoria.nfe.schemas.TNFe.InfNFe;
@@ -23,6 +24,8 @@ import br.com.swconsultoria.nfe.schemas.TNFe.InfNFe.Pag;
 import br.com.swconsultoria.nfe.schemas.TNFe.InfNFe.Total;
 import br.com.swconsultoria.nfe.schemas.TNFe.InfNFe.Total.ICMSTot;
 import br.com.swconsultoria.nfe.schemas.TNFe.InfNFe.Transp;
+import br.com.swconsultoria.nfe.schemas.TTribNFe;
+import br.com.swconsultoria.nfe.schemas.TTribSN;
 import br.com.swconsultoria.nfe.schemas.TUf;
 import br.com.swconsultoria.nfe.schemas.TUfEmi;
 import br.com.swconsultoria.nfe.util.ChaveUtil;
@@ -34,6 +37,7 @@ import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.ReturnDocument;
 import com.binitech.fiscal.domain.ReturnSnapshot;
 import com.binitech.fiscal.domain.SaleSnapshot;
+import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.exception.BusinessException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -114,18 +118,28 @@ public class NfceXmlBuilder {
     }
 
     SaleSnapshot sale = document.getSale();
+    SimplesTaxation simples = document.getSimplesTaxation();
     Totals totals = new Totals();
     int index = 0;
     for (SaleSnapshot.Item item : sale.items()) {
       Det det = new Det();
       det.setNItem(String.valueOf(index + 1));
-      det.setProd(prod(issuer, item, homologation && index == 0));
-      det.setImposto(imposto(issuer, item));
+      Prod prod = prod(issuer, item, homologation && index == 0);
+      Imposto imposto = imposto(issuer, item);
+      if (simples != null) {
+        simples.item(index + 1).ifPresent(tax -> applySimples(prod, imposto, tax));
+      }
+      det.setProd(prod);
+      det.setImposto(imposto);
       infNFe.getDet().add(det);
       totals.add(item);
       index++;
     }
-    infNFe.setTotal(totals.toTotal());
+    Total total = totals.toTotal();
+    if (simples != null && simples.hasCalculatedItems()) {
+      total.setIBSCBSTot(simplesTotal(simples));
+    }
+    infNFe.setTotal(total);
     Transp transp = new Transp();
     transp.setModFrete("9");
     infNFe.setTransp(transp);
@@ -485,6 +499,44 @@ public class NfceXmlBuilder {
     imposto.getContent().add(new JAXBElement<>(new QName("PIS"), PIS.class, pis));
     imposto.getContent().add(new JAXBElement<>(new QName("COFINS"), COFINS.class, cofins));
     return imposto;
+  }
+
+  private static void applySimples(Prod prod, Imposto imposto, SimplesTaxation.Item tax) {
+    prod.setCAtivSN(tax.activity());
+    if (!tax.calculated()) {
+      return;
+    }
+    TTribSN tribSn = new TTribSN();
+    if (tax.ibsRate() != null && tax.ibsValue() != null) {
+      TTribSN.GIBSSN ibs = new TTribSN.GIBSSN();
+      ibs.setPIBSSN(rate(tax.ibsRate()));
+      ibs.setVIBSSN(decimal(tax.ibsValue(), 2));
+      tribSn.setGIBSSN(ibs);
+    }
+    TTribSN.GCBSSN cbs = new TTribSN.GCBSSN();
+    cbs.setPCBSSN(rate(tax.cbsRate()));
+    cbs.setVCBSSN(decimal(tax.cbsValue(), 2));
+    tribSn.setGCBSSN(cbs);
+    TTribNFe group = new TTribNFe();
+    group.setCST(tax.cst());
+    group.setCClassTrib(tax.classTrib());
+    group.setGTribSN(tribSn);
+    imposto.getContent().add(new JAXBElement<>(new QName("IBSCBS"), TTribNFe.class, group));
+  }
+
+  private static TIBSCBSMonoTot simplesTotal(SimplesTaxation simples) {
+    TIBSCBSMonoTot.GTribSN tribSn = new TIBSCBSMonoTot.GTribSN();
+    tribSn.setVIBSSN(decimal(simples.ibsTotal(), 2));
+    tribSn.setVCBSSN(decimal(simples.cbsTotal(), 2));
+    TIBSCBSMonoTot total = new TIBSCBSMonoTot();
+    total.setVBCIBSCBS(decimal(simples.baseTotal(), 2));
+    total.setGTribSN(tribSn);
+    return total;
+  }
+
+  static String rate(BigDecimal value) {
+    int scale = Math.clamp(value.stripTrailingZeros().scale(), 2, 4);
+    return value.setScale(scale, RoundingMode.HALF_UP).toPlainString();
   }
 
   private static final class Totals {

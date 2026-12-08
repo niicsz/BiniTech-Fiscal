@@ -6,6 +6,7 @@ import com.binitech.fiscal.adapters.inbound.scheduling.NfceRetryScheduler;
 import com.binitech.fiscal.adapters.inbound.scheduling.ReturnRetryScheduler;
 import com.binitech.fiscal.adapters.outbound.crypto.AesGcmSecretCipher;
 import com.binitech.fiscal.adapters.outbound.http.HttpAuthenticationAdapter;
+import com.binitech.fiscal.adapters.outbound.http.ReceitaSimplesCalculatorAdapter;
 import com.binitech.fiscal.adapters.outbound.http.ViaCepAddressAdapter;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalDocumentRepository;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalPreferenceRepository;
@@ -30,14 +31,18 @@ import com.binitech.fiscal.application.ports.outbound.NumberSequencePort;
 import com.binitech.fiscal.application.ports.outbound.ReturnDocumentRepositoryPort;
 import com.binitech.fiscal.application.ports.outbound.SecretCipherPort;
 import com.binitech.fiscal.application.ports.outbound.SefazPort;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
+import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
 import com.binitech.fiscal.application.usecases.FiscalPreferenceService;
 import com.binitech.fiscal.application.usecases.IssuerService;
 import com.binitech.fiscal.application.usecases.NfceProcessor;
 import com.binitech.fiscal.application.usecases.NfceService;
 import com.binitech.fiscal.application.usecases.ReturnProcessor;
 import com.binitech.fiscal.application.usecases.ReturnService;
+import com.binitech.fiscal.application.usecases.SimplesTaxationService;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.springframework.beans.factory.annotation.Value;
@@ -133,8 +138,30 @@ public class BeanConfiguration {
       NumberSequencePort sequences,
       SefazPort sefaz,
       SecretCipherPort cipher,
+      SimplesTaxationService simplesTaxation,
       Clock clock) {
-    return new NfceProcessor(documents, issuers, sequences, sefaz, cipher, clock);
+    return new NfceProcessor(documents, issuers, sequences, sefaz, cipher, simplesTaxation, clock);
+  }
+
+  @Bean
+  SimplesCalculatorPort simplesCalculator(
+      @Value("${fiscal.simples.calculator-url:}") String url,
+      @Value("${fiscal.simples.connect-timeout:2s}") Duration connectTimeout,
+      @Value("${fiscal.simples.read-timeout:5s}") Duration readTimeout) {
+    if (url == null || url.isBlank()) {
+      return request -> {
+        throw new SimplesCalculatorUnavailableException(
+            "CALCULADORA_SIMPLES_URL não configurada.", null);
+      };
+    }
+    return new ReceitaSimplesCalculatorAdapter(client(url, connectTimeout, readTimeout));
+  }
+
+  @Bean
+  SimplesTaxationService simplesTaxationService(
+      SimplesCalculatorPort calculator,
+      @Value("${fiscal.simples.rtc-start:2027-01-01}") LocalDate start) {
+    return new SimplesTaxationService(calculator, start);
   }
 
   @Bean

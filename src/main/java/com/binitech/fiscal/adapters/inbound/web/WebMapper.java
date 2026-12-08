@@ -9,7 +9,10 @@ import com.binitech.fiscal.adapters.inbound.web.generated.model.NfceStatus;
 import com.binitech.fiscal.adapters.inbound.web.generated.model.ReturnDocumentDTO;
 import com.binitech.fiscal.adapters.inbound.web.generated.model.SefazOutcomeKind;
 import com.binitech.fiscal.adapters.inbound.web.generated.model.SefazStatusDTO;
+import com.binitech.fiscal.adapters.inbound.web.generated.model.SimplesSettingsDTO;
 import com.binitech.fiscal.application.ports.inbound.IssuerUseCase.IssuerCommand;
+import com.binitech.fiscal.application.ports.inbound.IssuerUseCase.SimplesCommand;
+import com.binitech.fiscal.application.usecases.SimplesTaxationService;
 import com.binitech.fiscal.domain.Address;
 import com.binitech.fiscal.domain.FiscalDocument;
 import com.binitech.fiscal.domain.FiscalPreference;
@@ -77,6 +80,30 @@ public final class WebMapper {
         .readyToIssue(issuer.isReadyToIssue(LocalDate.now(BRASILIA)));
   }
 
+  public static SimplesSettingsDTO simplesSettings(Issuer issuer) {
+    return new SimplesSettingsDTO()
+        .activity(
+            issuer.getSimplesActivity() == null
+                ? SimplesTaxationService.DEFAULT_ACTIVITY
+                : issuer.getSimplesActivity())
+        .classTrib(
+            issuer.getSimplesClassTrib() == null
+                ? SimplesTaxationService.DEFAULT_CLASS_TRIB
+                : issuer.getSimplesClassTrib())
+        .ibsRate(issuer.getSimplesIbsRate())
+        .cbsRate(issuer.getSimplesCbsRate())
+        .ratesPeriod(issuer.getSimplesRatesPeriod());
+  }
+
+  public static SimplesCommand simplesCommand(SimplesSettingsDTO request) {
+    return new SimplesCommand(
+        request.getActivity(),
+        request.getClassTrib(),
+        request.getIbsRate(),
+        request.getCbsRate(),
+        request.getRatesPeriod());
+  }
+
   public static AddressDTO address(Address address) {
     if (address == null) {
       return null;
@@ -137,6 +164,7 @@ public final class WebMapper {
         .cStat(document.getCStat())
         .xMotivo(document.getXMotivo())
         .lastError(document.getLastError())
+        .simplesWarning(document.getSimplesWarning())
         .qrCode(document.getQrCode())
         .urlChave(document.getUrlChave())
         .total(document.getTotal())
