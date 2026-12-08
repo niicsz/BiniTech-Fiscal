@@ -2,6 +2,8 @@ package com.binitech.fiscal.adapters.outbound.sefaz;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.swconsultoria.nfe.impressao.v2.ImpressaoDanfeV2DTO;
+import br.com.swconsultoria.nfe.impressao.v2.ImpressaoDanfeV2Util;
 import br.com.swconsultoria.nfe.schemas.TEnviNFe;
 import br.com.swconsultoria.nfe.schemas.TProtNFe;
 import br.com.swconsultoria.nfe.util.XmlNfeUtil;
@@ -68,7 +70,24 @@ class DanfeRenderingTest {
     }
   }
 
+  @Test
+  @DisplayName("Cupom só embute logo e QR Code como imagem data URI")
+  void embedsOnlyDataUriImages() throws Exception {
+    ImpressaoDanfeV2DTO impressao =
+        ImpressaoDanfeV2Util.impressaoPadraoNFCe(nfeProc(TaxRegime.MEI, null));
+    impressao.setTemplate(HtmlDanfeAdapter.NFCE_TEMPLATE);
+
+    String html = ImpressaoDanfeV2Util.gerarHtml(impressao);
+
+    assertThat(html.split("<img ", -1)).hasSize(3);
+    assertThat(html.split("src=\"data:image/", -1)).hasSize(3);
+  }
+
   private static byte[] render(TaxRegime regime, SimplesTaxation simples) throws Exception {
+    return new HtmlDanfeAdapter().render(nfeProc(regime, simples));
+  }
+
+  private static String nfeProc(TaxRegime regime, SimplesTaxation simples) throws Exception {
     String cnpj = "11222333000181";
     JavaNfeSefazAdapter adapter =
         new JavaNfeSefazAdapter(SchemaDirectory.extract(), 5000, new NfceXmlBuilder(null));
@@ -131,8 +150,6 @@ class DanfeRenderingTest {
     infProt.setCStat("100");
     infProt.setXMotivo("Autorizado o uso da NF-e");
     protocol.setInfProt(infProt);
-    String nfeProc = XmlNfeUtil.criaNfeProc(enviNFe, protocol);
-
-    return new HtmlDanfeAdapter().render(nfeProc);
+    return XmlNfeUtil.criaNfeProc(enviNFe, protocol);
   }
 }
