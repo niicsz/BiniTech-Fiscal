@@ -516,12 +516,10 @@ public class NfceXmlBuilder {
       return;
     }
     TTribSN tribSn = new TTribSN();
-    if (tax.ibsRate() != null && tax.ibsValue() != null) {
-      TTribSN.GIBSSN ibs = new TTribSN.GIBSSN();
-      ibs.setPIBSSN(rate(tax.ibsRate()));
-      ibs.setVIBSSN(decimal(tax.ibsValue(), 2));
-      tribSn.setGIBSSN(ibs);
-    }
+    TTribSN.GIBSSN ibs = new TTribSN.GIBSSN();
+    ibs.setPIBSSN(rate(tax.ibsRate()));
+    ibs.setVIBSSN(decimal(tax.ibsValue(), 2));
+    tribSn.setGIBSSN(ibs);
     TTribSN.GCBSSN cbs = new TTribSN.GCBSSN();
     cbs.setPCBSSN(rate(tax.cbsRate()));
     cbs.setVCBSSN(decimal(tax.cbsValue(), 2));

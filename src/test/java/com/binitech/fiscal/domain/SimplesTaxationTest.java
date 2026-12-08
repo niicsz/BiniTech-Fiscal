@@ -97,6 +97,62 @@ class SimplesTaxationTest {
   }
 
   @Test
+  @DisplayName(
+      "Item sem vIBSSN ou com cClassTrib curto não conta como calculado e o espelho não quebra")
+  void incompleteItemsDoNotBreakMirror() {
+    SimplesTaxation.Item withoutIbs =
+        new SimplesTaxation.Item(
+            1,
+            "01",
+            "000001",
+            new BigDecimal("9.00"),
+            new BigDecimal("1.25"),
+            null,
+            new BigDecimal("2.75"),
+            new BigDecimal("0.25"));
+    SimplesTaxation.Item shortClassTrib =
+        new SimplesTaxation.Item(
+            2,
+            "01",
+            "00",
+            new BigDecimal("10.00"),
+            new BigDecimal("1.25"),
+            new BigDecimal("0.13"),
+            new BigDecimal("2.75"),
+            new BigDecimal("0.28"));
+    SimplesTaxation original =
+        new SimplesTaxation(LocalDate.of(2027, 1, 5), List.of(withoutIbs, shortClassTrib));
+
+    assertThat(withoutIbs.calculated()).isFalse();
+    assertThat(shortClassTrib.cst()).isNull();
+    assertThat(shortClassTrib.calculated()).isFalse();
+    assertThat(SimplesTaxation.Item.activityOnly(3, "01", null).cst()).isNull();
+
+    SimplesTaxation mirror =
+        original.mirror(
+            List.of(line("p2", "1", "9.00"), line("p1", "1", "10.00")),
+            List.of(line("p2", "1", "9.00"), line("p1", "1", "10.00")));
+
+    assertThat(mirror.item(1).orElseThrow().calculated()).isFalse();
+    assertThat(mirror.item(2).orElseThrow().calculated()).isFalse();
+    assertThat(mirror.hasCalculatedItems()).isFalse();
+    assertThat(mirror.ibsTotal()).isEqualByComparingTo("0");
+  }
+
+  @Test
+  @DisplayName("Produto sem código na venda ou na devolução fica sem grupo")
+  void itemsWithoutCode() {
+    SimplesTaxation original =
+        new SimplesTaxation(
+            LocalDate.of(2027, 1, 5), List.of(calculated(1, "9.00", "0.11", "0.25")));
+
+    SimplesTaxation mirror =
+        original.mirror(List.of(line(null, "1", "9.00")), List.of(line(null, "1", "9.00")));
+
+    assertThat(mirror.items()).isEmpty();
+  }
+
+  @Test
   @DisplayName("Quantidade devolvida acima da vendida não passa do valor da NFC-e")
   void capsAtSoldQuantity() {
     SimplesTaxation mirror = ORIGINAL.mirror(SOLD, List.of(line("p2", "2", "18.00")));
