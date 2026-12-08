@@ -13,7 +13,7 @@ import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalPreferenceRe
 import com.binitech.fiscal.adapters.outbound.persistence.MongoIssuerRepository;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoNumberSequence;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoReturnDocumentRepository;
-import com.binitech.fiscal.adapters.outbound.sefaz.JasperDanfeAdapter;
+import com.binitech.fiscal.adapters.outbound.sefaz.HtmlDanfeAdapter;
 import com.binitech.fiscal.adapters.outbound.sefaz.JavaNfeSefazAdapter;
 import com.binitech.fiscal.adapters.outbound.sefaz.NfceXmlBuilder;
 import com.binitech.fiscal.adapters.outbound.sefaz.NfceXmlBuilder.ResponsibleTechnician;
@@ -123,7 +123,7 @@ public class BeanConfiguration {
 
   @Bean
   DanfePort danfe() {
-    return new JasperDanfeAdapter();
+    return new HtmlDanfeAdapter();
   }
 
   @Bean(destroyMethod = "close")
