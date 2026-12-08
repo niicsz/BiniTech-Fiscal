@@ -1,6 +1,7 @@
 package com.binitech.fiscal.adapters.outbound.sefaz;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.swconsultoria.nfe.impressao.v2.ImpressaoDanfeV2DTO;
 import br.com.swconsultoria.nfe.impressao.v2.ImpressaoDanfeV2Util;
@@ -18,6 +19,7 @@ import com.binitech.fiscal.domain.SaleSnapshot;
 import com.binitech.fiscal.domain.SimplesTaxation;
 import com.binitech.fiscal.domain.StoredCertificate;
 import com.binitech.fiscal.domain.TaxRegime;
+import com.binitech.fiscal.domain.exception.BusinessException;
 import com.binitech.fiscal.support.TestCertificates;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -80,7 +82,17 @@ class DanfeRenderingTest {
     String html = ImpressaoDanfeV2Util.gerarHtml(impressao);
 
     assertThat(html.split("<img ", -1)).hasSize(3);
-    assertThat(html.split("src=\"data:image/", -1)).hasSize(3);
+    assertThat(html.split("src=\"data:image/png;base64,", -1)).hasSize(3);
+  }
+
+  @Test
+  @DisplayName("XML acima do teto não chega ao renderizador")
+  void rejectsOversizedXml() {
+    String xml = "x".repeat(HtmlDanfeAdapter.MAX_XML_CHARS + 1);
+    HtmlDanfeAdapter adapter = new HtmlDanfeAdapter();
+
+    assertThatThrownBy(() -> adapter.render(xml)).isInstanceOf(BusinessException.class);
+    assertThatThrownBy(() -> adapter.renderNfe(xml)).isInstanceOf(BusinessException.class);
   }
 
   private static byte[] render(TaxRegime regime, SimplesTaxation simples) throws Exception {
