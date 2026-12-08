@@ -3,6 +3,7 @@ package com.binitech.fiscal.adapters.outbound.sefaz;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.com.swconsultoria.nfe.exception.DanfeException;
 import br.com.swconsultoria.nfe.impressao.v2.ImpressaoDanfeV2DTO;
 import br.com.swconsultoria.nfe.impressao.v2.ImpressaoDanfeV2Util;
 import br.com.swconsultoria.nfe.schemas.TEnviNFe;
@@ -103,7 +104,11 @@ class DanfeRenderingTest {
             + "<nfeProc><NFe><infNFe><ide><mod>65</mod></ide><emit><xNome>&xxe;</xNome></emit>"
             + "</infNFe></NFe></nfeProc>";
     HtmlDanfeAdapter adapter = new HtmlDanfeAdapter();
+    ImpressaoDanfeV2DTO impressao = ImpressaoDanfeV2Util.impressaoPadraoNFCe(xml);
 
+    assertThatThrownBy(() -> ImpressaoDanfeV2Util.gerarHtml(impressao))
+        .isInstanceOf(DanfeException.class)
+        .hasMessageContaining("disallow-doctype-decl");
     assertThatThrownBy(() -> adapter.render(xml)).isInstanceOf(BusinessException.class);
     assertThatThrownBy(() -> adapter.renderNfe(xml)).isInstanceOf(BusinessException.class);
   }
