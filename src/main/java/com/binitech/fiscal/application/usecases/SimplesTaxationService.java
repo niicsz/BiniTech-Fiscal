@@ -75,8 +75,8 @@ public class SimplesTaxationService {
         && previous.fullyCalculated(items.size())) {
       return new Outcome(previous, null);
     }
-    String storeActivity = orDefault(issuer.getSimplesActivity(), DEFAULT_ACTIVITY);
-    String storeClassTrib = orDefault(issuer.getSimplesClassTrib(), DEFAULT_CLASS_TRIB);
+    String storeActivity = valid(issuer.getSimplesActivity(), ACTIVITY, DEFAULT_ACTIVITY);
+    String storeClassTrib = valid(issuer.getSimplesClassTrib(), CLASS_TRIB, DEFAULT_CLASS_TRIB);
     List<Codes> codes =
         items.stream()
             .map(

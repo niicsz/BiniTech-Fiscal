@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
@@ -32,32 +34,39 @@ public record SimplesTaxation(LocalDate date, List<Item> items) {
   }
 
   public SimplesTaxation mirror(List<SaleSnapshot.Item> sold, List<SaleSnapshot.Item> returned) {
+    Map<Integer, Item> byNumber = new HashMap<>();
+    items.forEach(item -> byNumber.putIfAbsent(item.number(), item));
+    Map<String, List<SoldLine>> soldByCode = new HashMap<>();
+    for (int index = 0; index < sold.size(); index++) {
+      SaleSnapshot.Item line = sold.get(index);
+      Item tax = byNumber.get(index + 1);
+      if (line.code() != null && tax != null) {
+        soldByCode
+            .computeIfAbsent(line.code(), code -> new ArrayList<>())
+            .add(new SoldLine(line.quantity(), tax));
+      }
+    }
     List<Item> mirrored = new ArrayList<>();
     for (int index = 0; index < returned.size(); index++) {
-      mirrorItem(index + 1, returned.get(index), sold).ifPresent(mirrored::add);
+      SaleSnapshot.Item item = returned.get(index);
+      List<SoldLine> lines =
+          item.code() == null ? List.of() : soldByCode.getOrDefault(item.code(), List.of());
+      mirrorItem(index + 1, item, lines).ifPresent(mirrored::add);
     }
     return new SimplesTaxation(date, mirrored);
   }
 
-  private Optional<Item> mirrorItem(
-      int number, SaleSnapshot.Item returned, List<SaleSnapshot.Item> sold) {
-    if (returned.code() == null) {
+  private static Optional<Item> mirrorItem(
+      int number, SaleSnapshot.Item returned, List<SoldLine> lines) {
+    if (lines.isEmpty()) {
       return Optional.empty();
     }
-    List<Item> originals = new ArrayList<>();
-    BigDecimal soldQuantity = BigDecimal.ZERO;
-    for (int index = 0; index < sold.size(); index++) {
-      SaleSnapshot.Item line = sold.get(index);
-      Optional<Item> tax = item(index + 1);
-      if (returned.code().equals(line.code()) && tax.isPresent()) {
-        originals.add(tax.get());
-        soldQuantity =
-            soldQuantity.add(line.quantity() == null ? BigDecimal.ZERO : line.quantity());
-      }
-    }
-    if (originals.isEmpty()) {
-      return Optional.empty();
-    }
+    List<Item> originals = lines.stream().map(SoldLine::tax).toList();
+    BigDecimal soldQuantity =
+        lines.stream()
+            .map(SoldLine::quantity)
+            .filter(Objects::nonNull)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     Item first = originals.getFirst();
     BigDecimal quantity = returned.quantity();
     if (!originals.stream().allMatch(Item::calculated)
@@ -86,9 +95,15 @@ public record SimplesTaxation(LocalDate date, List<Item> items) {
       Function<Item, BigDecimal> value,
       BigDecimal share,
       BigDecimal soldQuantity) {
-    BigDecimal total = originals.stream().map(value).reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal total =
+        originals.stream()
+            .map(value)
+            .filter(Objects::nonNull)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     return total.multiply(share).divide(soldQuantity, 2, RoundingMode.HALF_UP);
   }
+
+  private record SoldLine(BigDecimal quantity, Item tax) {}
 
   public BigDecimal baseTotal() {
     return sum(Item::base);
@@ -125,7 +140,12 @@ public record SimplesTaxation(LocalDate date, List<Item> items) {
     }
 
     public boolean calculated() {
-      return base != null && cbsRate != null && cbsValue != null;
+      return base != null
+          && ibsRate != null
+          && ibsValue != null
+          && cbsRate != null
+          && cbsValue != null
+          && cst() != null;
     }
 
     public String cst() {

@@ -231,6 +231,33 @@ class SimplesTaxationServiceTest {
   }
 
   @Test
+  @DisplayName("Padrão da loja inválido cai no 01 e no 000001")
+  void invalidStoreDefaults() {
+    Issuer issuer = issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75");
+    issuer.setSimplesActivity("05");
+    issuer.setSimplesClassTrib("12");
+
+    SimplesTaxationService.Outcome outcome =
+        service(
+                request ->
+                    new Result(
+                        List.of(
+                            calculated(1, "10.00", "0.13", "0.28"),
+                            calculated(2, "9.00", "0.11", "0.25"))))
+            .taxationFor(issuer, document(JANUARY));
+
+    Request sent = requests.getFirst();
+    assertThat(sent.items())
+        .extracting(SimplesCalculatorPort.RequestItem::activity)
+        .containsExactly("01", "01");
+    assertThat(sent.items())
+        .extracting(SimplesCalculatorPort.RequestItem::classTrib)
+        .containsExactly("000001", "000001");
+    assertThat(outcome.taxation().item(1).orElseThrow().cst()).isEqualTo("000");
+    assertThat(outcome.taxation().hasCalculatedItems()).isTrue();
+  }
+
+  @Test
   @DisplayName("Item recusado pela calculadora sai sem gTribSN e o motivo vai para o aviso")
   void partialCalculation() {
     SimplesTaxationService.Outcome outcome =
