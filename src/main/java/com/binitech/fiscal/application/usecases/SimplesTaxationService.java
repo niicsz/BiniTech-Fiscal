@@ -50,6 +50,7 @@ public class SimplesTaxationService {
   private static final BigDecimal TOLERANCE = new BigDecimal("0.01");
   private static final Pattern ACTIVITY = Pattern.compile("^(01|02|03|04|90)$");
   private static final Pattern CLASS_TRIB = Pattern.compile("^\\d{6}$");
+  private static final Pattern ERROR_CODE = Pattern.compile("^[A-Z]{2,4}-\\d{3}$");
   private static final Logger log = LoggerFactory.getLogger(SimplesTaxationService.class);
 
   private final SimplesCalculatorPort calculator;
@@ -183,7 +184,8 @@ public class SimplesTaxationService {
 
   private static String reason(ResultItem item) {
     if (item.errors() != null && !item.errors().isEmpty()) {
-      return item.errors().getFirst();
+      String code = item.errors().getFirst();
+      return code != null && ERROR_CODE.matcher(code).matches() ? code : "erro não identificado";
     }
     return KNOWN_STATES.contains(item.state()) ? item.state() : "estado desconhecido";
   }

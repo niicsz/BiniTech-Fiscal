@@ -325,6 +325,29 @@ class SimplesTaxationServiceTest {
   }
 
   @Test
+  @DisplayName("Erro fora do formato de código da calculadora não vai cru para o aviso")
+  void unknownErrorIsNotEchoed() {
+    SimplesTaxationService.Outcome outcome =
+        service(
+                request ->
+                    new Result(
+                        List.of(
+                            calculated(1, "10.00", "0.13", "0.28"),
+                            new ResultItem(
+                                2,
+                                "INCONSISTENCIA_ENTRADA",
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                List.of("<img src=x onerror=alert(1)>")))))
+            .taxationFor(issuer(TaxRegime.SIMPLES_NACIONAL, "1.25", "2.75"), document(JANUARY));
+
+    assertThat(outcome.warning()).contains("erro não identificado").doesNotContain("<img");
+  }
+
+  @Test
   @DisplayName("Valor que não bate com base × alíquota não entra na nota")
   void inconsistentValues() {
     SimplesTaxationService.Outcome outcome =
