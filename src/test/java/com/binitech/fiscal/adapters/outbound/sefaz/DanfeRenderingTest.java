@@ -95,6 +95,19 @@ class DanfeRenderingTest {
     assertThatThrownBy(() -> adapter.renderNfe(xml)).isInstanceOf(BusinessException.class);
   }
 
+  @Test
+  @DisplayName("XML com DOCTYPE e entidade externa é recusado antes de renderizar")
+  void rejectsXmlWithDoctype() {
+    String xml =
+        "<?xml version=\"1.0\"?><!DOCTYPE nfeProc [<!ENTITY xxe SYSTEM \"file:///etc/hostname\">]>"
+            + "<nfeProc><NFe><infNFe><ide><mod>65</mod></ide><emit><xNome>&xxe;</xNome></emit>"
+            + "</infNFe></NFe></nfeProc>";
+    HtmlDanfeAdapter adapter = new HtmlDanfeAdapter();
+
+    assertThatThrownBy(() -> adapter.render(xml)).isInstanceOf(BusinessException.class);
+    assertThatThrownBy(() -> adapter.renderNfe(xml)).isInstanceOf(BusinessException.class);
+  }
+
   private static byte[] render(TaxRegime regime, SimplesTaxation simples) throws Exception {
     return new HtmlDanfeAdapter().render(nfeProc(regime, simples));
   }
