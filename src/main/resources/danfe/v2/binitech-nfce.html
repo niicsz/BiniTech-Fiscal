@@ -54,7 +54,7 @@
 
 <table role="presentation">
     <tr>
-        <td class="logo" th:if="${logo != null}"><img th:src="${logo}" alt="logo" /></td>
+        <td class="logo" th:if="${logo != null and #strings.startsWith(logo, 'data:image/')}"><img th:src="${logo}" alt="logo" /></td>
         <td class="emitente">
             <div>
                 <span th:text="${danfe.emit.CNPJ != null} ? 'CNPJ: ' + ${fmt.documento(danfe.emit.CNPJ)} : 'CPF: ' + ${fmt.documento(danfe.emit.CPF)}">CNPJ: 00.000.000/0000-00</span>
@@ -130,7 +130,7 @@
 
 <table role="presentation" class="divisao">
     <tr>
-        <td class="qr-lateral" th:if="${qrCodeLateral and qrCode != null}"><img th:src="${qrCode}" alt="QR Code" /></td>
+        <td class="qr-lateral" th:if="${qrCodeLateral and qrCode != null and #strings.startsWith(qrCode, 'data:image/')}"><img th:src="${qrCode}" alt="QR Code" /></td>
         <td class="identificacao" th:classappend="${qrCodeLateral} ? '' : 'centro'">
             <div>
                 <span class="negrito" th:text="${fmt.consumidor(danfe.dest)}">CONSUMIDOR NÃO IDENTIFICADO</span>
@@ -154,7 +154,7 @@
                 <div class="contingencia-titulo">EMITIDA EM CONTINGÊNCIA</div>
                 <div>Pendente de autorização</div>
             </div>
-            <div class="qr-centro" th:if="${!qrCodeLateral and qrCode != null}"><img th:src="${qrCode}" alt="QR Code" /></div>
+            <div class="qr-centro" th:if="${!qrCodeLateral and qrCode != null and #strings.startsWith(qrCode, 'data:image/')}"><img th:src="${qrCode}" alt="QR Code" /></div>
         </td>
     </tr>
 </table>

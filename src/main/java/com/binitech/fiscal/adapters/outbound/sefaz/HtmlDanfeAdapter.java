@@ -20,7 +20,8 @@ public class HtmlDanfeAdapter implements DanfePort {
       impressao.setTemplate(NFCE_TEMPLATE);
       return ImpressaoDanfeV2Util.impressaoPdfByte(impressao);
     } catch (RuntimeException | LinkageError e) {
-      log.error("Falha ao gerar o DANFE da NFC-e: {}", e.toString(), e);
+      log.error("Falha ao gerar o DANFE da NFC-e: {}", e.getClass().getName());
+      log.debug("Detalhe da falha do DANFE da NFC-e", e);
       throw new BusinessException("Não foi possível gerar o cupom da NFC-e.");
     }
   }
@@ -30,7 +31,8 @@ public class HtmlDanfeAdapter implements DanfePort {
     try {
       return ImpressaoDanfeV2Util.impressaoPdfByte(ImpressaoDanfeV2Util.impressaoPadraoNFe(xml));
     } catch (RuntimeException | LinkageError e) {
-      log.error("Falha ao gerar o DANFE da NF-e: {}", e.toString(), e);
+      log.error("Falha ao gerar o DANFE da NF-e: {}", e.getClass().getName());
+      log.debug("Detalhe da falha do DANFE da NF-e", e);
       throw new BusinessException("Não foi possível gerar o DANFE da NF-e de devolução.");
     }
   }
