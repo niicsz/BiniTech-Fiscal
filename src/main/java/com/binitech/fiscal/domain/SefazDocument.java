@@ -55,6 +55,10 @@ public abstract class SefazDocument {
     this.saleId = saleId;
   }
 
+  public boolean consumerIsCompany() {
+    return getConsumerCpf() != null && getConsumerCpf().length() == 14;
+  }
+
   public String getConsumerCpf() {
     return consumerCpf;
   }

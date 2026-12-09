@@ -258,7 +258,11 @@ public class NfceXmlBuilder {
     Dest dest = new Dest();
     String name;
     if (document.getConsumerCpf() != null) {
-      dest.setCPF(document.getConsumerCpf());
+      if (document.consumerIsCompany()) {
+        dest.setCNPJ(document.getConsumerCpf());
+      } else {
+        dest.setCPF(document.getConsumerCpf());
+      }
       dest.setIndIEDest("9");
       String consumerName = document.getSnapshot().consumerName();
       name =
@@ -419,7 +423,11 @@ public class NfceXmlBuilder {
       return null;
     }
     Dest dest = new Dest();
-    dest.setCPF(document.getConsumerCpf());
+    if (document.consumerIsCompany()) {
+      dest.setCNPJ(document.getConsumerCpf());
+    } else {
+      dest.setCPF(document.getConsumerCpf());
+    }
     if (homologation) {
       dest.setXNome(HOMOLOGATION_NAME);
     } else if (document.getSale().consumerName() != null
