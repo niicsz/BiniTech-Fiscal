@@ -21,8 +21,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +34,7 @@ public class NfceService implements NfceUseCase {
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
   private static final int MIN_CANCEL_REASON = 15;
   private static final int MAX_CANCEL_REASON = 255;
+  private static final Pattern CNPJ = Pattern.compile("^[0-9A-Z]{12}\d{2}$");
 
   private final FiscalDocumentRepositoryPort documents;
   private final IssuerRepositoryPort issuers;
@@ -125,7 +128,7 @@ public class NfceService implements NfceUseCase {
       throw new BusinessException(
           "Esta NFC-e foi emitida em contingência e rejeitada. Fale com o suporte para regularizar.");
     }
-    String cpf = normalizeCpf(consumerCpf);
+    String cpf = normalizeConsumerDocument(consumerCpf);
     if (cpf != null) {
       document.setConsumerCpf(cpf);
       document.setSignedXml(null);
@@ -260,24 +263,27 @@ public class NfceService implements NfceUseCase {
 
   private static String cpfOrNull(String value) {
     try {
-      return normalizeCpf(value);
+      return normalizeConsumerDocument(value);
     } catch (BusinessException e) {
       return null;
     }
   }
 
-  static String normalizeCpf(String value) {
+  static String normalizeConsumerDocument(String value) {
     if (value == null) {
       return null;
     }
-    String digits = value.replaceAll("\\D", "");
-    if (digits.isEmpty()) {
+    String document = value.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-Z]", "");
+    if (document.isEmpty()) {
       return null;
     }
-    if (!validCpf(digits)) {
-      throw new BusinessException("CPF do consumidor inválido.");
+    if (document.length() == 11 && validCpf(document)) {
+      return document;
     }
-    return digits;
+    if (CNPJ.matcher(document).matches() && IssuerService.validCnpj(document)) {
+      return document;
+    }
+    throw new BusinessException("CPF ou CNPJ do consumidor inválido.");
   }
 
   static boolean validCpf(String cpf) {
