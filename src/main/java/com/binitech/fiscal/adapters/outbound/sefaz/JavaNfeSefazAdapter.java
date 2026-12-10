@@ -34,6 +34,7 @@ import com.binitech.fiscal.domain.FiscalDocument;
 import com.binitech.fiscal.domain.Issuer;
 import com.binitech.fiscal.domain.PreparedNfce;
 import com.binitech.fiscal.domain.ReturnDocument;
+import com.binitech.fiscal.domain.SefazDocument;
 import com.binitech.fiscal.domain.SefazOutcome;
 import com.binitech.fiscal.domain.SefazOutcome.Kind;
 import com.binitech.fiscal.domain.exception.BusinessException;
@@ -102,9 +103,7 @@ public class JavaNfeSefazAdapter implements SefazPort {
                   ambiente,
                   nfe.getInfNFe().getIde().getDhEmi(),
                   nfe.getInfNFe().getTotal().getICMSTot().getVNF(),
-                  document.getConsumerCpf() == null
-                      ? null
-                      : document.consumerIsCompany() ? "1" : "2",
+                  consumerIdType(document),
                   document.getConsumerCpf(),
                   qrUrl,
                   config.getCertificado())
@@ -403,13 +402,22 @@ public class JavaNfeSefazAdapter implements SefazPort {
     return Kind.REJECTED;
   }
 
+  private static String consumerIdType(SefazDocument document) {
+    if (document.getConsumerCpf() == null) {
+      return null;
+    }
+    return document.consumerIsCompany() ? "1" : "2";
+  }
+
   private SefazCommunicationException communicationFailure(String operation, NfeException e) {
     return communicationFailure(operation, e, !isPreSendFailure(e));
   }
 
   private SefazCommunicationException communicationFailure(
       String operation, NfeException e, boolean possiblyDelivered) {
-    log.warn("Falha de comunicação com a SEFAZ na {}: {}", operation, rootMessage(e));
+    if (log.isWarnEnabled()) {
+      log.warn("Falha de comunicação com a SEFAZ na {}: {}", operation, rootMessage(e));
+    }
     return new SefazCommunicationException(
         "Falha de comunicação com a SEFAZ (" + operation + "): " + rootMessage(e),
         possiblyDelivered,
