@@ -34,7 +34,7 @@ public class NfceService implements NfceUseCase {
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
   private static final int MIN_CANCEL_REASON = 15;
   private static final int MAX_CANCEL_REASON = 255;
-  private static final Pattern CNPJ = Pattern.compile("^[0-9A-Z]{12}\d{2}$");
+  private static final Pattern CNPJ = Pattern.compile("^[0-9A-Z]{12}\\d{2}$");
 
   private final FiscalDocumentRepositoryPort documents;
   private final IssuerRepositoryPort issuers;
