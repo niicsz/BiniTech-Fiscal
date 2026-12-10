@@ -325,6 +325,21 @@ class NfceSigningTest {
   }
 
   @Test
+  @DisplayName("Consumidor com CNPJ alfanumérico sai no dest e no QR Code de contingência")
+  void consumerWithAlphanumericCnpj() throws Exception {
+    PreparedNfce prepared =
+        adapter.prepare(issuer(), credentials, document("9", "12ABC34501DE35", "500"));
+
+    assertThat(prepared.signedXml())
+        .contains("<dest><CNPJ>12ABC34501DE35</CNPJ>")
+        .doesNotContain("<CPF>");
+    assertThat(prepared.qrCode())
+        .matches(
+            ".*\\?p=" + prepared.chave() + "\\|3\\|2\\|\\d{2}\\|20\\.00\\|1\\|12ABC34501DE35\\|.+");
+    validateEnviNFe(prepared.signedXml());
+  }
+
+  @Test
   @DisplayName("Schemas do PL 010h aceitam a NFC-e do Simples com cAtivSN e gTribSN")
   void simplesNacionalFieldsValidateInSchema() throws Exception {
     PreparedNfce prepared = adapter.prepare(issuer(), credentials, document("1", null, null));

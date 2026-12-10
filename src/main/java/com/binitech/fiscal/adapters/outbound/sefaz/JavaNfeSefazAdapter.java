@@ -102,7 +102,9 @@ public class JavaNfeSefazAdapter implements SefazPort {
                   ambiente,
                   nfe.getInfNFe().getIde().getDhEmi(),
                   nfe.getInfNFe().getTotal().getICMSTot().getVNF(),
-                  document.getConsumerCpf() == null ? null : document.consumerIsCompany() ? "1" : "2",
+                  document.getConsumerCpf() == null
+                      ? null
+                      : document.consumerIsCompany() ? "1" : "2",
                   document.getConsumerCpf(),
                   qrUrl,
                   config.getCertificado())
