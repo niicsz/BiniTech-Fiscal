@@ -112,6 +112,43 @@ class NfeReturnSigningTest {
   }
 
   @Test
+  @DisplayName("Devolução de parte do peso sai com KG e quantidade fracionada")
+  void returnsPartOfWeighedItem() {
+    ReturnDocument document = document("52998224725", "5102");
+    ReturnSnapshot original = document.getSnapshot();
+    document.setSnapshot(
+        new ReturnSnapshot(
+            original.tenantId(),
+            original.saleId(),
+            original.returnId(),
+            original.occurredAt(),
+            false,
+            original.reason(),
+            original.consumerCpf(),
+            original.consumerName(),
+            List.of(
+                new SaleSnapshot.Item(
+                    "p3",
+                    "Queijo minas frescal",
+                    "123",
+                    "04069010",
+                    "5102",
+                    "102",
+                    "KG",
+                    new BigDecimal("0.125"),
+                    new BigDecimal("39.90"),
+                    new BigDecimal("4.99"),
+                    null,
+                    null))));
+
+    PreparedNfce prepared = adapter.prepareReturn(issuer(), credentials, document);
+
+    assertThat(prepared.signedXml())
+        .contains("<uCom>KG</uCom><qCom>0.1250</qCom><vUnCom>39.9000</vUnCom><vProd>4.99</vProd>")
+        .contains("<uTrib>KG</uTrib><qTrib>0.1250</qTrib>");
+  }
+
+  @Test
   @DisplayName("NF-e de devolução com CPF: modelo 55, entrada, finalidade 4 e NFC-e referenciada")
   void signsReturnWithConsumer() {
     PreparedNfce prepared =

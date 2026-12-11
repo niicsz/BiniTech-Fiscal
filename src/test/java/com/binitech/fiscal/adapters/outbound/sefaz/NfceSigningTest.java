@@ -432,6 +432,57 @@ class NfceSigningTest {
         .getValue();
   }
 
+  @Test
+  @DisplayName("Item vendido por peso sai com KG e quantidade fracionada e passa no XSD")
+  void weighedItemValidatesInSchema() throws Exception {
+    FiscalDocument document = document("1", null, null);
+    document.setSale(
+        new SaleSnapshot(
+            "t1",
+            "sale-1",
+            Instant.now(),
+            null,
+            null,
+            List.of(
+                new SaleSnapshot.Item(
+                    "p3",
+                    "Queijo minas frescal",
+                    "123",
+                    "04069010",
+                    null,
+                    null,
+                    "KG",
+                    new BigDecimal("0.350"),
+                    new BigDecimal("39.90"),
+                    new BigDecimal("13.97"),
+                    null,
+                    null),
+                new SaleSnapshot.Item(
+                    "p1",
+                    "Refrigerante Guaraná 350ml",
+                    "7894900011517",
+                    "22021000",
+                    null,
+                    null,
+                    "UN",
+                    new BigDecimal("2.000"),
+                    new BigDecimal("5.50"),
+                    new BigDecimal("11.00"),
+                    null,
+                    null)),
+            List.of(new SaleSnapshot.Payment("CASH", new BigDecimal("24.97")))));
+
+    PreparedNfce prepared = adapter.prepare(issuer(), credentials, document);
+
+    assertThat(prepared.signedXml())
+        .contains("<uCom>KG</uCom><qCom>0.3500</qCom><vUnCom>39.9000</vUnCom><vProd>13.97</vProd>")
+        .contains("<uTrib>KG</uTrib><qTrib>0.3500</qTrib><vUnTrib>39.9000</vUnTrib>")
+        .contains("<uCom>UN</uCom><qCom>2.0000</qCom>")
+        .contains("<vProd>24.97</vProd>")
+        .contains("<vNF>24.97</vNF>");
+    validateEnviNFe(prepared.signedXml());
+  }
+
   private static void validateEnviNFe(String xml) throws Exception {
     SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
     factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
