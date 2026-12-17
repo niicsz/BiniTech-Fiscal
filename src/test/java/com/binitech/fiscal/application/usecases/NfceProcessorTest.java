@@ -456,8 +456,7 @@ class NfceProcessorTest {
     @Override
     public SefazOutcome voidNfeNumber(
         Issuer issuer, Credentials credentials, int serie, int numero, String reason) {
-      voidCalls++;
-      return voidResult;
+      return voidNumber(issuer, credentials, serie, numero, reason);
     }
 
     @Override
