@@ -29,7 +29,7 @@ Quando o PDV registra uma devolução, ele publica `sale.returned` (fila `fiscal
 | Autorizada, devolução **total**, primeira devolução da venda e dentro do prazo (`FISCAL_NFCE_CANCEL_WINDOW_MINUTES`, padrão 30) | Cancela a NFC-e (`NFCE_CANCELLED`). Se a SEFAZ recusar o cancelamento, segue para a NF-e. |
 | Autorizada nos demais casos | Emite a **NF-e de devolução**: modelo 55, `tpNF=0` (entrada), `finNFe=4`, `refNFe` com a chave da NFC-e, CFOP de devolução (5102→1202, 5101→1201, 5405/5403→1411, 5401/5402→1410), CSOSN 900, PIS/COFINS CST 98 e `tPag=90`. O destinatário é o consumidor pelo CPF; sem CPF, a própria loja. |
 
-A NF-e usa série própria (`nfeSerie` no emitente, padrão 1) e numeração separada da NFC-e. Tem as mesmas garantias da NFC-e: número gravado antes do envio, consulta da chave depois de timeout, retentativas, inutilização de número abandonado em 24 h e trava otimista. Não há contingência offline para o modelo 55; a nota espera a SEFAZ voltar.
+A NF-e usa série própria (`nfeSerie` no emitente, padrão 1) e numeração separada da NFC-e. Tem as mesmas garantias da NFC-e: número gravado antes do envio, consulta da chave depois de timeout, retentativas, inutilização de número abandonado em 24 h (exceto em AC, BA e SP) e trava otimista. Não há contingência offline para o modelo 55; a nota espera a SEFAZ voltar.
 
 ### Resiliência
 
@@ -43,7 +43,7 @@ A NF-e usa série própria (`nfeSerie` no emitente, padrão 1) e numeração sep
 | Duplicidade (204/539) | Consulta a chave e recupera o protocolo da nota já autorizada. |
 | SEFAZ fora do ar **antes** do envio (conexão recusada, 108/109) | Retenta com espera crescente (2 s, 5 s, 15 s, 30 s, 1 min…). Depois de 15 s ou 3 tentativas, se a loja permitir, emite em **contingência offline** (`tpEmis=9`, QR Code v3 assinado com o certificado). O cupom pode ser impresso na hora e a nota é transmitida quando a SEFAZ voltar. |
 | Rejeição 704 (emissão atrasada) | Remonta o XML com o horário atual e reenvia sozinho. |
-| Rejeição por dados (NCM, schema etc.) | Guarda `cStat`/motivo. O caixa corrige e pede de novo reaproveitando o número. Se ninguém corrigir em 24 h, o número é **inutilizado** automaticamente. |
+| Rejeição por dados (NCM, schema etc.) | Guarda `cStat`/motivo. O caixa corrige e pede de novo reaproveitando o número. Se ninguém corrigir em 24 h, o número é **inutilizado** automaticamente. Em AC, BA e SP a inutilização não se aplica desde 01/11/2026 (Ajustes SINIEF 38/2026 e 40/2026): a nota continua rejeitada e pode ser corrigida e emitida de novo a qualquer momento. |
 | Certificado vencido ou loja incompleta | Adia sem consumir número. |
 
 ### Segurança

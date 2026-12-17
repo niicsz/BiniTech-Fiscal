@@ -38,6 +38,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class NfceProcessorTest {
 
@@ -296,9 +298,44 @@ class NfceProcessorTest {
     assertThat(sefaz.authorizeCalls).isZero();
   }
 
+  private void issuerIn(String uf) {
+    issuer.setAddress(new Address("Rua", "1", null, "Centro", "3304557", "Cidade", uf, "20000000"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"SP", "BA", "AC"})
+  @DisplayName("Onde a inutilização acabou, a nota rejeitada fica disponível para corrigir")
+  void abandonedRejectionIsKeptWhereVoidingEnded(String uf) {
+    issuerIn(uf);
+    FiscalDocument document = pending();
+    sefaz.authorizeResults.add(SefazOutcome.of(Kind.REJECTED, "778", "NCM inexistente"));
+    processor.processDue(10);
+    Integer numero = reload(document).getNumero();
+
+    clock.advance(Duration.ofHours(25));
+    assertThat(processor.processDue(10)).isEqualTo(1);
+    assertThat(processor.processDue(10)).isZero();
+
+    FiscalDocument result = reload(document);
+    assertThat(sefaz.voidCalls).isZero();
+    assertThat(result.getStatus()).isEqualTo(FiscalStatus.REJECTED);
+    assertThat(result.getXMotivo()).contains("NCM inexistente");
+    assertThat(result.getNextAttemptAt()).isNull();
+    assertThat(result.getLockedUntil()).isNull();
+
+    result.setStatus(FiscalStatus.PENDING);
+    result.setNextAttemptAt(clock.instant());
+    documents.save(result);
+    sefaz.authorizeResults.add(authorized());
+    processor.processDue(10);
+    assertThat(reload(document).getStatus()).isEqualTo(FiscalStatus.AUTHORIZED);
+    assertThat(reload(document).getNumero()).isEqualTo(numero);
+  }
+
   @Test
   @DisplayName("Número de nota rejeitada e abandonada é inutilizado depois de 24h")
   void abandonedRejectionIsVoided() {
+    issuerIn("RJ");
     FiscalDocument document = pending();
     sefaz.authorizeResults.add(SefazOutcome.of(Kind.REJECTED, "778", "NCM inexistente"));
     processor.processDue(10);
@@ -339,6 +376,7 @@ class NfceProcessorTest {
     final Deque<SefazCommunicationException> authorizeErrors = new ArrayDeque<>();
     final Deque<SefazOutcome> consultResults = new ArrayDeque<>();
     SefazOutcome voidResult;
+    int voidCalls;
     SefazOutcome cancelResult;
     RuntimeException prepareError;
     int cancelCalls;
@@ -418,12 +456,14 @@ class NfceProcessorTest {
     @Override
     public SefazOutcome voidNfeNumber(
         Issuer issuer, Credentials credentials, int serie, int numero, String reason) {
+      voidCalls++;
       return voidResult;
     }
 
     @Override
     public SefazOutcome voidNumber(
         Issuer issuer, Credentials credentials, int serie, int numero, String reason) {
+      voidCalls++;
       return voidResult;
     }
 
