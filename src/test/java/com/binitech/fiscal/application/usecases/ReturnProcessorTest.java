@@ -370,7 +370,15 @@ class ReturnProcessorTest {
     run(other);
     clock.advance(Duration.ofHours(25));
     sefaz.voidResult = new SefazOutcome(Kind.AUTHORIZED, "102", "Inutilizado", "1", null, null);
+    ReturnDocument kept = run(other);
+    assertThat(kept.getStatus()).isEqualTo(ReturnStatus.REJECTED);
+    assertThat(kept.getNextAttemptAt()).isNull();
+    assertThat(sefaz.voidCalls).isZero();
+
+    issuer.setAddress(new Address("Rua", "1", null, "Centro", "3304557", "Rio", "RJ", "20000000"));
+    kept.setNextAttemptAt(clock.instant());
     assertThat(run(other).getStatus()).isEqualTo(ReturnStatus.VOIDED);
+    assertThat(sefaz.voidCalls).isEqualTo(1);
   }
 
   @Test

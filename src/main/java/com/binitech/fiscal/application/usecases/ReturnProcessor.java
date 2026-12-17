@@ -320,6 +320,12 @@ public class ReturnProcessor {
 
   private void voidAbandonedNumber(
       Issuer issuer, Credentials credentials, ReturnDocument document) {
+    if (!issuer.voidsUnusedNumbers()) {
+      document.setNextAttemptAt(null);
+      document.setLockedUntil(null);
+      returns.save(document);
+      return;
+    }
     boolean abandoned =
         document.getNumero() != null
             && document.getUpdatedAt() != null

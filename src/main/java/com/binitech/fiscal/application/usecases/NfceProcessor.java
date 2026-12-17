@@ -285,6 +285,12 @@ public class NfceProcessor {
 
   private void voidAbandonedNumber(
       Issuer issuer, Credentials credentials, FiscalDocument document) {
+    if (!issuer.voidsUnusedNumbers()) {
+      document.setNextAttemptAt(null);
+      document.setLockedUntil(null);
+      documents.save(document);
+      return;
+    }
     Instant now = clock.instant();
     boolean abandoned =
         document.getNumero() != null

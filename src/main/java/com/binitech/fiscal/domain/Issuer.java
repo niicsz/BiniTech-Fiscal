@@ -3,8 +3,11 @@ package com.binitech.fiscal.domain;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 
 public class Issuer {
+
+  private static final Set<String> STATES_WITHOUT_NUMBER_VOIDING = Set.of("AC", "BA", "SP");
 
   private String tenantId;
   private String cnpj;
@@ -190,6 +193,10 @@ public class Issuer {
 
   public void setUpdatedAt(Instant updatedAt) {
     this.updatedAt = updatedAt;
+  }
+
+  public boolean voidsUnusedNumbers() {
+    return !STATES_WITHOUT_NUMBER_VOIDING.contains(address.uf());
   }
 
   public boolean isReadyToIssue(LocalDate today) {
