@@ -93,7 +93,9 @@ class ServicesTest {
         null,
         null,
         true,
-        true);
+        true,
+        null,
+        false);
   }
 
   private Issuer readyIssuer(boolean autoIssue) {
@@ -165,6 +167,41 @@ class ServicesTest {
     }
 
     @Test
+    @DisplayName("Guarda a mensagem do rodapé sem espaço sobrando e recusa a que passa de 500")
+    void savesFooterMessage() {
+      IssuerCommand base = command("11.222.333/0001-81");
+      Issuer saved = service.save("t1", withFooter(base, "  Volte sempre, {loja}!  ", true));
+      assertThat(saved.getFooterMessage()).isEqualTo("Volte sempre, {loja}!");
+      assertThat(saved.isShowOperator()).isTrue();
+      assertThat(service.save("t1", withFooter(base, "   ", false)).getFooterMessage()).isNull();
+      IssuerCommand tooLong = withFooter(base, "x".repeat(501), false);
+      assertThatThrownBy(() -> service.save("t1", tooLong))
+          .isInstanceOf(BusinessException.class)
+          .hasMessageContaining("500");
+    }
+
+    private IssuerCommand withFooter(IssuerCommand c, String footer, boolean showOperator) {
+      return new IssuerCommand(
+          c.cnpj(),
+          c.razaoSocial(),
+          c.nomeFantasia(),
+          c.inscricaoEstadual(),
+          c.regime(),
+          c.address(),
+          c.telefone(),
+          c.email(),
+          c.serie(),
+          c.nfeSerie(),
+          c.defaultNcm(),
+          c.defaultCfop(),
+          c.defaultCsosn(),
+          c.autoIssue(),
+          c.contingencyEnabled(),
+          footer,
+          showOperator);
+    }
+
+    @Test
     @DisplayName("Recusa CNPJ inválido e município de outra UF")
     void rejectsInvalidData() {
       assertThatThrownBy(() -> service.save("t1", command("11222333000180")))
@@ -186,6 +223,8 @@ class ServicesTest {
               null,
               null,
               false,
+              false,
+              null,
               false);
       assertThatThrownBy(() -> service.save("t1", wrongCity))
           .isInstanceOf(BusinessException.class)

@@ -42,7 +42,8 @@ public class SaleCompletedListener {
       String consumerCpf,
       String consumerName,
       List<Item> items,
-      List<Payment> payments) {
+      List<Payment> payments,
+      String operatorName) {
 
     SaleSnapshot toSnapshot() {
       return new SaleSnapshot(
@@ -56,7 +57,8 @@ public class SaleCompletedListener {
               ? List.of()
               : payments.stream()
                   .map(payment -> new SaleSnapshot.Payment(payment.method(), payment.amount()))
-                  .toList());
+                  .toList(),
+          operatorName);
     }
   }
 

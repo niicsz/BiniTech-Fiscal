@@ -48,7 +48,9 @@ public final class WebMapper {
         request.getDefaultCfop(),
         request.getDefaultCsosn(),
         Boolean.TRUE.equals(request.getAutoIssue()),
-        Boolean.TRUE.equals(request.getContingencyEnabled()));
+        Boolean.TRUE.equals(request.getContingencyEnabled()),
+        request.getFooterMessage(),
+        Boolean.TRUE.equals(request.getShowOperator()));
   }
 
   public static IssuerDTO issuer(Issuer issuer) {
@@ -73,6 +75,8 @@ public final class WebMapper {
         .defaultCsosn(issuer.getDefaultCsosn())
         .autoIssue(issuer.isAutoIssue())
         .contingencyEnabled(issuer.isContingencyEnabled())
+        .footerMessage(issuer.getFooterMessage())
+        .showOperator(issuer.isShowOperator())
         .certificateHolder(
             issuer.getCertificate() == null ? null : issuer.getCertificate().holder())
         .certificateValidUntil(

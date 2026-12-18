@@ -355,6 +355,11 @@ components:
         defaultCsosn: { type: string, maxLength: 3 }
         autoIssue: { type: boolean, default: false }
         contingencyEnabled: { type: boolean, default: false }
+        footerMessage:
+          type: string
+          maxLength: 500
+          description: 'Mensagem nas informações complementares da NFC-e. Aceita {loja}, {operador} e {data}'
+        showOperator: { type: boolean, default: false, description: Mostrar o nome do operador nas informações complementares }
     IssuerDTO:
       type: object
       properties:
@@ -374,6 +379,8 @@ components:
         defaultCsosn: { type: string }
         autoIssue: { type: boolean }
         contingencyEnabled: { type: boolean }
+        footerMessage: { type: string }
+        showOperator: { type: boolean }
         certificateHolder: { type: string }
         certificateValidUntil: { type: string, format: date }
         readyToIssue: { type: boolean }

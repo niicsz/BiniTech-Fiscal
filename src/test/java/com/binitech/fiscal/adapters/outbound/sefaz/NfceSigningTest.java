@@ -226,6 +226,40 @@ class NfceSigningTest {
   }
 
   @Test
+  @DisplayName("Mensagem de rodapé e operador saem em infCpl, e a nota continua válida no XSD")
+  void footerAndOperatorGoToComplementaryInfo() {
+    Issuer issuer = issuer();
+    issuer.setFooterMessage("Obrigado pela preferência! {loja} em {data}");
+    issuer.setShowOperator(true);
+    FiscalDocument document = document("1", null, null);
+    SaleSnapshot original = document.getSale();
+    document.setSale(
+        new SaleSnapshot(
+            original.tenantId(),
+            original.saleId(),
+            original.occurredAt(),
+            original.consumerCpf(),
+            original.consumerName(),
+            original.items(),
+            original.payments(),
+            "Ana Lúcia"));
+    String day =
+        java.time.LocalDate.ofInstant(
+                document.getIssuedAt(), java.time.ZoneId.of("America/Sao_Paulo"))
+            .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+    PreparedNfce prepared = adapter.prepare(issuer, credentials, document);
+
+    assertThat(prepared.signedXml())
+        .contains(
+            "<infAdic><infCpl>Obrigado pela preferencia! Mercadinho Sao Joao em "
+                + day
+                + " | Operador: Ana Lucia</infCpl></infAdic>");
+    assertThat(adapter.prepare(issuer(), credentials, document("1", null, null)).signedXml())
+        .doesNotContain("<infAdic>");
+  }
+
+  @Test
   @DisplayName("NFC-e em contingência offline leva tpEmis 9, justificativa e QR Code assinado")
   void signsContingencyNfce() {
     PreparedNfce prepared =
