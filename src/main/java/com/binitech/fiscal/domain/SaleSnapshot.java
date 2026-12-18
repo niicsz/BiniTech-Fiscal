@@ -11,7 +11,19 @@ public record SaleSnapshot(
     String consumerCpf,
     String consumerName,
     List<Item> items,
-    List<Payment> payments) {
+    List<Payment> payments,
+    String operatorName) {
+
+  public SaleSnapshot(
+      String tenantId,
+      String saleId,
+      Instant occurredAt,
+      String consumerCpf,
+      String consumerName,
+      List<Item> items,
+      List<Payment> payments) {
+    this(tenantId, saleId, occurredAt, consumerCpf, consumerName, items, payments, null);
+  }
 
   public record Item(
       String code,
