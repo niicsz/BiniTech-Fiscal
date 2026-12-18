@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 public class IssuerService implements IssuerUseCase {
 
   private static final Logger log = LoggerFactory.getLogger(IssuerService.class);
+  static final int FOOTER_MAX = 500;
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
   private static final Pattern CNPJ = Pattern.compile("^[0-9A-Z]{12}\\d{2}$");
   private static final Pattern UF = Pattern.compile("^[A-Z]{2}$");
@@ -91,6 +92,11 @@ public class IssuerService implements IssuerUseCase {
         optionalDigits(command.defaultCfop(), 4, "O CFOP padrão deve ter 4 dígitos.");
     String defaultCsosn =
         optionalDigits(command.defaultCsosn(), 3, "O CSOSN padrão deve ter 3 dígitos.");
+    String footerMessage = trimToNull(command.footerMessage());
+    if (footerMessage != null && footerMessage.length() > FOOTER_MAX) {
+      throw new BusinessException(
+          "A mensagem do rodapé da nota pode ter até " + FOOTER_MAX + " caracteres.");
+    }
 
     if (issuer.getSerie() != 0 && issuer.getSerie() != serie && issuer.getCertificate() != null) {
       log.info(
@@ -113,6 +119,8 @@ public class IssuerService implements IssuerUseCase {
     issuer.setDefaultCsosn(defaultCsosn);
     issuer.setAutoIssue(command.autoIssue());
     issuer.setContingencyEnabled(command.contingencyEnabled());
+    issuer.setFooterMessage(footerMessage);
+    issuer.setShowOperator(command.showOperator());
     if (issuer.getCreatedAt() == null) {
       issuer.setCreatedAt(clock.instant());
     }

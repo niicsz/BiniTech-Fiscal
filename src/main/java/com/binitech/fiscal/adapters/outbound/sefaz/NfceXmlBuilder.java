@@ -44,6 +44,7 @@ import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,8 @@ public class NfceXmlBuilder {
   static final String CONTINGENCY_JUSTIFICATION =
       "SEFAZ indisponivel no momento da venda - emissao em contingencia offline";
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
+  private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+  private static final int INF_CPL_MAX = 5000;
   private static final Set<String> CSOSN_SN102 = Set.of("102", "103", "300", "400");
   private static final Set<String> CARD_PAYMENTS = Set.of("03", "04", "17");
   private static final String PIS_COFINS_CST = "49";
@@ -144,7 +147,36 @@ public class NfceXmlBuilder {
     transp.setModFrete("9");
     infNFe.setTransp(transp);
     infNFe.setPag(pag(sale.payments(), totals.net()));
+    String complementary = complementaryInfo(issuer, sale, issuedAt);
+    if (complementary != null) {
+      InfAdic infAdic = new InfAdic();
+      infAdic.setInfCpl(complementary);
+      infNFe.setInfAdic(infAdic);
+    }
     return envelope(infNFe, document.getNumero());
+  }
+
+  static String complementaryInfo(Issuer issuer, SaleSnapshot sale, LocalDateTime issuedAt) {
+    String operator = sale.operatorName() == null ? "" : sale.operatorName().trim();
+    List<String> parts = new ArrayList<>();
+    String footer = issuer.getFooterMessage();
+    if (footer != null && !footer.isBlank()) {
+      String store =
+          issuer.getNomeFantasia() == null || issuer.getNomeFantasia().isBlank()
+              ? issuer.getRazaoSocial()
+              : issuer.getNomeFantasia();
+      parts.add(
+          footer
+              .replace("{loja}", store == null ? "" : store)
+              .replace("{operador}", operator)
+              .replace("{data}", issuedAt.format(DAY)));
+    }
+    if (issuer.isShowOperator() && !operator.isEmpty()) {
+      parts.add("Operador: " + operator);
+    }
+    String joined = String.join(" | ", parts).trim();
+    String plain = joined.isEmpty() ? "" : text(joined, INF_CPL_MAX);
+    return plain.isEmpty() || "SEM DESCRICAO".equals(plain) ? null : plain;
   }
 
   public TEnviNFe buildReturn(ConfiguracoesNfe config, Issuer issuer, ReturnDocument document) {

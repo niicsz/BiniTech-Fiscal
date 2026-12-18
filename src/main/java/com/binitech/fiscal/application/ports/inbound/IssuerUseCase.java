@@ -41,5 +41,7 @@ public interface IssuerUseCase {
       String defaultCfop,
       String defaultCsosn,
       boolean autoIssue,
-      boolean contingencyEnabled) {}
+      boolean contingencyEnabled,
+      String footerMessage,
+      boolean showOperator) {}
 }

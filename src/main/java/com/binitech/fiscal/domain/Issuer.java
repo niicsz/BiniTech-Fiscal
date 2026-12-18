@@ -26,6 +26,8 @@ public class Issuer {
   private String defaultCsosn;
   private boolean autoIssue;
   private boolean contingencyEnabled;
+  private String footerMessage;
+  private boolean showOperator;
   private String simplesActivity;
   private String simplesClassTrib;
   private BigDecimal simplesIbsRate;
@@ -169,6 +171,22 @@ public class Issuer {
 
   public void setContingencyEnabled(boolean contingencyEnabled) {
     this.contingencyEnabled = contingencyEnabled;
+  }
+
+  public String getFooterMessage() {
+    return footerMessage;
+  }
+
+  public void setFooterMessage(String footerMessage) {
+    this.footerMessage = footerMessage;
+  }
+
+  public boolean isShowOperator() {
+    return showOperator;
+  }
+
+  public void setShowOperator(boolean showOperator) {
+    this.showOperator = showOperator;
   }
 
   public StoredCertificate getCertificate() {
