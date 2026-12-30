@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.binitech.fiscal.application.ports.inbound.DocumentSearchUseCase;
 import com.binitech.fiscal.application.ports.inbound.FiscalPreferenceUseCase;
 import com.binitech.fiscal.application.ports.inbound.IssuerUseCase;
 import com.binitech.fiscal.application.ports.inbound.IssuerUseCase.IssuerCommand;
@@ -21,6 +22,7 @@ import com.binitech.fiscal.application.ports.inbound.NfceUseCase;
 import com.binitech.fiscal.application.ports.inbound.ReturnUseCase;
 import com.binitech.fiscal.application.ports.outbound.AuthenticationPort;
 import com.binitech.fiscal.domain.Address;
+import com.binitech.fiscal.domain.DocumentPage;
 import com.binitech.fiscal.domain.FiscalDocument;
 import com.binitech.fiscal.domain.FiscalPreference;
 import com.binitech.fiscal.domain.FiscalStatus;
@@ -69,6 +71,7 @@ class FiscalApiContractTest {
   @MockitoBean private NfceUseCase nfce;
   @MockitoBean private FiscalPreferenceUseCase preferences;
   @MockitoBean private ReturnUseCase returns;
+  @MockitoBean private DocumentSearchUseCase documents;
 
   @BeforeEach
   void sessions() {
@@ -357,5 +360,52 @@ class FiscalApiContractTest {
             new BusinessException("A NF-e de devolução ainda não foi autorizada pela SEFAZ."));
     mvc.perform(get("/api/fiscal/returns/r2/danfe").header("Authorization", OPERATOR))
         .andExpect(status().isUnprocessableEntity());
+  }
+
+  @Test
+  @DisplayName("Listagem de documentos é só do administrador e devolve a página")
+  void searchDocuments() throws Exception {
+    String url = "/api/fiscal/documents/nfce?start=2026-12-01&end=2026-12-30&status=AUTHORIZED";
+    when(documents.nfce(
+            "t1",
+            new DocumentSearchUseCase.Period(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 30)),
+            FiscalStatus.AUTHORIZED,
+            null,
+            0))
+        .thenReturn(new DocumentPage<>(List.of(authorized()), 51, 0, 50));
+
+    mvc.perform(get(url).header("Authorization", OPERATOR)).andExpect(status().isForbidden());
+    mvc.perform(get(url).header("Authorization", ADMIN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(51))
+        .andExpect(jsonPath("$.items[0].numero").value(42));
+    for (String bad :
+        List.of(
+            "start=ontem&end=2026-12-30",
+            "start=2026-12-01&end=2026-12-30&status=OUTRA",
+            "start=2026-12-01&end=2026-12-30&page=-1")) {
+      mvc.perform(get("/api/fiscal/documents/nfce?" + bad).header("Authorization", ADMIN))
+          .andExpect(status().isBadRequest());
+    }
+  }
+
+  @Test
+  @DisplayName("Inutilizar o número é só do administrador")
+  void voidNumber() throws Exception {
+    String body = "{\"reason\":\"Produto lançado com o NCM errado\"}";
+    when(nfce.voidNumber("t1", "s1", "Produto lançado com o NCM errado")).thenReturn(authorized());
+
+    mvc.perform(
+            post("/api/fiscal/nfce/s1/void")
+                .header("Authorization", OPERATOR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/api/fiscal/nfce/s1/void")
+                .header("Authorization", ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isOk());
   }
 }

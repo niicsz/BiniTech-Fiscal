@@ -8,6 +8,7 @@ import com.binitech.fiscal.adapters.outbound.crypto.AesGcmSecretCipher;
 import com.binitech.fiscal.adapters.outbound.http.HttpAuthenticationAdapter;
 import com.binitech.fiscal.adapters.outbound.http.ReceitaSimplesCalculatorAdapter;
 import com.binitech.fiscal.adapters.outbound.http.ViaCepAddressAdapter;
+import com.binitech.fiscal.adapters.outbound.persistence.MongoDocumentSearch;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalDocumentRepository;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalPreferenceRepository;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoIssuerRepository;
@@ -17,6 +18,7 @@ import com.binitech.fiscal.adapters.outbound.sefaz.HtmlDanfeAdapter;
 import com.binitech.fiscal.adapters.outbound.sefaz.JavaNfeSefazAdapter;
 import com.binitech.fiscal.adapters.outbound.sefaz.NfceXmlBuilder;
 import com.binitech.fiscal.adapters.outbound.sefaz.NfceXmlBuilder.ResponsibleTechnician;
+import com.binitech.fiscal.application.ports.inbound.DocumentSearchUseCase;
 import com.binitech.fiscal.application.ports.inbound.FiscalPreferenceUseCase;
 import com.binitech.fiscal.application.ports.inbound.IssuerUseCase;
 import com.binitech.fiscal.application.ports.inbound.NfceUseCase;
@@ -24,6 +26,7 @@ import com.binitech.fiscal.application.ports.inbound.ReturnUseCase;
 import com.binitech.fiscal.application.ports.outbound.AddressLookupPort;
 import com.binitech.fiscal.application.ports.outbound.AuthenticationPort;
 import com.binitech.fiscal.application.ports.outbound.DanfePort;
+import com.binitech.fiscal.application.ports.outbound.DocumentSearchPort;
 import com.binitech.fiscal.application.ports.outbound.FiscalDocumentRepositoryPort;
 import com.binitech.fiscal.application.ports.outbound.FiscalPreferenceRepositoryPort;
 import com.binitech.fiscal.application.ports.outbound.IssuerRepositoryPort;
@@ -33,6 +36,7 @@ import com.binitech.fiscal.application.ports.outbound.SecretCipherPort;
 import com.binitech.fiscal.application.ports.outbound.SefazPort;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorPort;
 import com.binitech.fiscal.application.ports.outbound.SimplesCalculatorUnavailableException;
+import com.binitech.fiscal.application.usecases.DocumentSearchService;
 import com.binitech.fiscal.application.usecases.FiscalPreferenceService;
 import com.binitech.fiscal.application.usecases.IssuerService;
 import com.binitech.fiscal.application.usecases.NfceProcessor;
@@ -75,6 +79,18 @@ public class BeanConfiguration {
     MongoReturnDocumentRepository repository = new MongoReturnDocumentRepository(mongo);
     repository.ensureIndexes();
     return repository;
+  }
+
+  @Bean
+  MongoDocumentSearch documentSearchPort(MongoTemplate mongo) {
+    MongoDocumentSearch search = new MongoDocumentSearch(mongo);
+    search.ensureIndexes();
+    return search;
+  }
+
+  @Bean
+  DocumentSearchUseCase documentSearchUseCase(DocumentSearchPort documentSearchPort) {
+    return new DocumentSearchService(documentSearchPort);
   }
 
   @Bean

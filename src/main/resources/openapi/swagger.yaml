@@ -230,6 +230,64 @@ paths:
               schema: { type: string, format: binary }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/BusinessError' }
+  /api/fiscal/nfce/{saleId}/void:
+    post:
+      tags: [Nfce]
+      operationId: voidNfce
+      summary: Inutilizar agora o número de uma NFC-e rejeitada (administrador da loja)
+      parameters: [{ $ref: '#/components/parameters/SaleId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelNfceRequestDTO' }
+      responses:
+        '200':
+          description: Número inutilizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NfceDTO' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessError' }
+  /api/fiscal/documents/nfce:
+    get:
+      tags: [Documents]
+      operationId: searchNfce
+      summary: Listar as NFC-e da loja por período, situação e número (administrador da loja)
+      parameters:
+        - { name: start, in: query, required: true, schema: { type: string, format: date } }
+        - { name: end, in: query, required: true, schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/NfceStatus' } }
+        - { name: numero, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 1000, default: 0 } }
+      responses:
+        '200':
+          description: NFC-e do período
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NfcePageDTO' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/BusinessError' }
+  /api/fiscal/documents/returns:
+    get:
+      tags: [Documents]
+      operationId: searchReturns
+      summary: Listar as NF-e de devolução da loja por período, situação e número (administrador da loja)
+      parameters:
+        - { name: start, in: query, required: true, schema: { type: string, format: date } }
+        - { name: end, in: query, required: true, schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/ReturnStatus' } }
+        - { name: numero, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 1000, default: 0 } }
+      responses:
+        '200':
+          description: NF-e de devolução do período
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnPageDTO' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/BusinessError' }
   /api/fiscal/returns:
     get:
       tags: [Returns]
@@ -447,6 +505,7 @@ components:
         contingency: { type: boolean }
         authorizedAt: { type: string, format: date-time }
         cancelledAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
         simplesWarning:
           type: string
           description: Aviso quando a nota saiu sem o IBS e a CBS do Simples (sem alíquotas ou calculadora fora do ar)
@@ -470,6 +529,25 @@ components:
         lastError: { type: string }
         total: { type: number }
         authorizedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+    NfcePageDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/NfceDTO' }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    ReturnPageDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReturnDocumentDTO' }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
     FiscalPreferencesDTO:
       type: object
       properties:

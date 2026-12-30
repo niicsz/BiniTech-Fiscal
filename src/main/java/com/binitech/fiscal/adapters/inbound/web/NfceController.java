@@ -50,6 +50,15 @@ public class NfceController implements NfceApi {
   }
 
   @Override
+  public ResponseEntity<NfceDTO> voidNfce(
+      String saleId, CancelNfceRequestDTO cancelNfceRequestDTO) {
+    return ResponseEntity.ok(
+        WebMapper.nfce(
+            nfce.voidNumber(
+                CurrentSession.storeAdmin().tenantId(), saleId, cancelNfceRequestDTO.getReason())));
+  }
+
+  @Override
   public ResponseEntity<Resource> downloadDanfe(String saleId) {
     byte[] pdf = nfce.danfe(CurrentSession.identity().tenantId(), saleId);
     return ResponseEntity.ok()
