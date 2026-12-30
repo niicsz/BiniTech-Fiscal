@@ -10,11 +10,14 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.binitech.fiscal.domain.SessionIdentity;
 import com.binitech.fiscal.domain.exception.BusinessException;
 import com.binitech.fiscal.domain.exception.ExternalServiceUnavailableException;
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -27,7 +30,10 @@ class HttpAuthenticationAdapterTest {
   void setUp() {
     RestClient.Builder builder = RestClient.builder().baseUrl("http://pdv");
     server = MockRestServiceServer.bindTo(builder).build();
-    adapter = new HttpAuthenticationAdapter(builder.build());
+    adapter =
+        new HttpAuthenticationAdapter(
+            builder.build(),
+            new UnreachableServiceRetry("PDV", List.of(Duration.ofMillis(1)), duration -> {}));
   }
 
   @Test
@@ -58,9 +64,10 @@ class HttpAuthenticationAdapterTest {
 
     server.reset();
     server
-        .expect(requestTo("http://pdv/api/auth/me"))
+        .expect(ExpectedCount.twice(), requestTo("http://pdv/api/auth/me"))
         .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
     assertThatThrownBy(() -> adapter.session("x"))
         .isInstanceOf(ExternalServiceUnavailableException.class);
+    server.verify();
   }
 }

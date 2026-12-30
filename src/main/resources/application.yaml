@@ -38,6 +38,7 @@ pdv:
   service-url: ${PDV_SERVICE_URL:http://localhost:8080}
   connect-timeout: ${PDV_CONNECT_TIMEOUT:2s}
   read-timeout: ${PDV_READ_TIMEOUT:5s}
+  retry-pauses: ${PDV_RETRY_PAUSES:300ms,700ms}
 
 fiscal:
   environment: ${FISCAL_ENVIRONMENT:2}
