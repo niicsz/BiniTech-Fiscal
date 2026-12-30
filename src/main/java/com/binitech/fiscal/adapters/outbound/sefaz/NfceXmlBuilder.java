@@ -680,6 +680,7 @@ public class NfceXmlBuilder {
       case "DEBIT_CARD" -> "04";
       case "PIX" -> "17";
       case "CREDIARIO" -> "05";
+      case "STORE_CREDIT" -> "21";
       default -> "99";
     };
   }
