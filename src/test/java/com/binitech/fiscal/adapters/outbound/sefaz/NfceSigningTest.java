@@ -226,6 +226,31 @@ class NfceSigningTest {
   }
 
   @Test
+  @DisplayName("Crédito na loja sai como tipo 21, e a nota continua válida no XSD")
+  void storeCreditUsesItsOwnPaymentType() {
+    FiscalDocument document = document("1", null, null);
+    SaleSnapshot original = document.getSale();
+    document.setSale(
+        new SaleSnapshot(
+            original.tenantId(),
+            original.saleId(),
+            original.occurredAt(),
+            original.consumerCpf(),
+            original.consumerName(),
+            original.items(),
+            java.util.List.of(
+                new SaleSnapshot.Payment("STORE_CREDIT", new java.math.BigDecimal("12.00")),
+                new SaleSnapshot.Payment("CASH", new java.math.BigDecimal("10.00"))),
+            original.operatorName()));
+
+    assertThat(adapter.prepare(issuer(), credentials, document).signedXml())
+        .contains("<tPag>21</tPag><vPag>12.00</vPag>")
+        .contains("<tPag>01</tPag><vPag>10.00</vPag>")
+        .contains("<vTroco>2.00</vTroco>")
+        .doesNotContain("<card>");
+  }
+
+  @Test
   @DisplayName("Mensagem de rodapé e operador saem em infCpl, e a nota continua válida no XSD")
   void footerAndOperatorGoToComplementaryInfo() {
     Issuer issuer = issuer();
