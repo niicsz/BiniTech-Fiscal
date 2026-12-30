@@ -221,7 +221,7 @@ public class NfceService implements NfceUseCase {
       outcome =
           sefaz.voidNumber(
               issuer, credentials(issuer), document.getSerie(), document.getNumero(), motivo);
-    } catch (SefazCommunicationException e) {
+    } catch (SefazCommunicationException _) {
       unlock(document);
       throw new BusinessException("SEFAZ indisponível no momento. Tente inutilizar de novo.");
     }
