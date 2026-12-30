@@ -428,12 +428,12 @@ class ServicesTest {
       assertThat(cancelled.getCancelProtocol()).isEqualTo("1352");
     }
 
-    private NfceService serviceWith(FakeSefaz sefaz) {
+    private NfceService serviceWith(FakeSefaz voidingSefaz) {
       return new NfceService(
           documents,
           issuers,
           preferences,
-          sefaz,
+          voidingSefaz,
           danfe(new byte[0]),
           new PlainCipher(),
           null,
@@ -455,27 +455,28 @@ class ServicesTest {
     @DisplayName("Inutiliza agora o número de uma NFC-e rejeitada")
     void voidRejectedNumber() {
       rejected();
-      FakeSefaz sefaz = new FakeSefaz();
-      sefaz.voidResult =
+      FakeSefaz voidingSefaz = new FakeSefaz();
+      voidingSefaz.voidResult =
           new SefazOutcome(Kind.AUTHORIZED, "102", "Inutilizacao homologada", "9", null, null);
 
       FiscalDocument voided =
-          serviceWith(sefaz).voidNumber("t1", "s1", "Produto lançado com o NCM errado");
+          serviceWith(voidingSefaz).voidNumber("t1", "s1", "Produto lançado com o NCM errado");
 
       assertThat(voided.getStatus()).isEqualTo(FiscalStatus.VOIDED);
       assertThat(voided.getCStat()).isEqualTo("102");
       assertThat(voided.getNextAttemptAt()).isNull();
       assertThat(voided.getLockedUntil()).isNull();
-      assertThat(sefaz.voidCalls).isEqualTo(1);
+      assertThat(voidingSefaz.voidCalls).isEqualTo(1);
     }
 
     @Test
     @DisplayName("Inutilização recusada pela SEFAZ mantém a nota rejeitada e destravada")
     void voidRefused() {
       FiscalDocument document = rejected();
-      FakeSefaz sefaz = new FakeSefaz();
-      sefaz.voidResult = new SefazOutcome(Kind.REJECTED, "241", "Numero usado", null, null, null);
-      NfceService voiding = serviceWith(sefaz);
+      FakeSefaz voidingSefaz = new FakeSefaz();
+      voidingSefaz.voidResult =
+          new SefazOutcome(Kind.REJECTED, "241", "Numero usado", null, null, null);
+      NfceService voiding = serviceWith(voidingSefaz);
 
       assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", "Produto lançado com o NCM errado"))
           .isInstanceOf(BusinessException.class)
@@ -488,8 +489,8 @@ class ServicesTest {
     @DisplayName("Não inutiliza nota autorizada, em contingência, em processamento ou sem motivo")
     void voidGuards() {
       FiscalDocument document = rejected();
-      FakeSefaz sefaz = new FakeSefaz();
-      NfceService voiding = serviceWith(sefaz);
+      FakeSefaz voidingSefaz = new FakeSefaz();
+      NfceService voiding = serviceWith(voidingSefaz);
       String reason = "Produto lançado com o NCM errado";
 
       assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", "curto"))
@@ -507,7 +508,7 @@ class ServicesTest {
       document.setStatus(FiscalStatus.AUTHORIZED);
       assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", reason))
           .hasMessageContaining("rejeitada");
-      assertThat(sefaz.voidCalls).isZero();
+      assertThat(voidingSefaz.voidCalls).isZero();
     }
 
     @Test
