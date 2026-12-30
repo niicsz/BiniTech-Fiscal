@@ -7,6 +7,7 @@ import com.binitech.fiscal.adapters.inbound.scheduling.ReturnRetryScheduler;
 import com.binitech.fiscal.adapters.outbound.crypto.AesGcmSecretCipher;
 import com.binitech.fiscal.adapters.outbound.http.HttpAuthenticationAdapter;
 import com.binitech.fiscal.adapters.outbound.http.ReceitaSimplesCalculatorAdapter;
+import com.binitech.fiscal.adapters.outbound.http.UnreachableServiceRetry;
 import com.binitech.fiscal.adapters.outbound.http.ViaCepAddressAdapter;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalDocumentRepository;
 import com.binitech.fiscal.adapters.outbound.persistence.MongoFiscalPreferenceRepository;
@@ -43,6 +44,7 @@ import com.binitech.fiscal.application.usecases.SimplesTaxationService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.springframework.beans.factory.annotation.Value;
@@ -246,8 +248,10 @@ public class BeanConfiguration {
   AuthenticationPort authenticationPort(
       @Value("${pdv.service-url}") String url,
       @Value("${pdv.connect-timeout:2s}") Duration connectTimeout,
-      @Value("${pdv.read-timeout:5s}") Duration readTimeout) {
-    return new HttpAuthenticationAdapter(client(url, connectTimeout, readTimeout));
+      @Value("${pdv.read-timeout:5s}") Duration readTimeout,
+      @Value("${pdv.retry-pauses:300ms,700ms}") List<Duration> retryPauses) {
+    return new HttpAuthenticationAdapter(
+        client(url, connectTimeout, readTimeout), new UnreachableServiceRetry("PDV", retryPauses));
   }
 
   @Bean

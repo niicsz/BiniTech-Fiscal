@@ -11,21 +11,25 @@ import org.springframework.web.client.RestClientResponseException;
 public class HttpAuthenticationAdapter implements AuthenticationPort {
 
   private final RestClient client;
+  private final UnreachableServiceRetry retry;
 
-  public HttpAuthenticationAdapter(RestClient client) {
+  public HttpAuthenticationAdapter(RestClient client, UnreachableServiceRetry retry) {
     this.client = client;
+    this.retry = retry;
   }
 
   @Override
   public SessionIdentity session(String accessToken) {
     try {
       SessionResponse response =
-          client
-              .get()
-              .uri("/api/auth/me")
-              .headers(headers -> headers.setBearerAuth(accessToken))
-              .retrieve()
-              .body(SessionResponse.class);
+          retry.call(
+              () ->
+                  client
+                      .get()
+                      .uri("/api/auth/me")
+                      .headers(headers -> headers.setBearerAuth(accessToken))
+                      .retrieve()
+                      .body(SessionResponse.class));
       if (response == null) {
         throw new ExternalServiceUnavailableException("Serviço de autenticação indisponível.");
       }
