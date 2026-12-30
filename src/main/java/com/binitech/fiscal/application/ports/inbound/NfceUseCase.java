@@ -14,5 +14,7 @@ public interface NfceUseCase {
 
   FiscalDocument cancel(String tenantId, String saleId, String reason);
 
+  FiscalDocument voidNumber(String tenantId, String saleId, String reason);
+
   byte[] danfe(String tenantId, String saleId);
 }

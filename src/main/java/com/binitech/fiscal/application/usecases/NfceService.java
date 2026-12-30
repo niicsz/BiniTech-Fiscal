@@ -19,6 +19,7 @@ import com.binitech.fiscal.domain.exception.ResourceNotFoundException;
 import com.binitech.fiscal.domain.exception.SefazCommunicationException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Locale;
@@ -34,6 +35,7 @@ public class NfceService implements NfceUseCase {
   private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
   private static final int MIN_CANCEL_REASON = 15;
   private static final int MAX_CANCEL_REASON = 255;
+  private static final Duration VOID_LEASE = Duration.ofMinutes(2);
   private static final Pattern CNPJ = Pattern.compile("^[0-9A-Z]{12}\\d{2}$");
 
   private final FiscalDocumentRepositoryPort documents;
@@ -128,6 +130,7 @@ public class NfceService implements NfceUseCase {
       throw new BusinessException(
           "Esta NFC-e foi emitida em contingência e rejeitada. Fale com o suporte para regularizar.");
     }
+    requireUnlocked(document);
     String cpf = normalizeConsumerDocument(consumerCpf);
     if (cpf != null) {
       document.setConsumerCpf(cpf);
@@ -157,16 +160,8 @@ public class NfceService implements NfceUseCase {
 
   @Override
   public FiscalDocument cancel(String tenantId, String saleId, String reason) {
-    String motivo = reason == null ? "" : reason.trim().replaceAll("\\s+", " ");
-    if (motivo.length() < MIN_CANCEL_REASON || motivo.length() > MAX_CANCEL_REASON) {
-      throw new BusinessException(
-          "Informe o motivo do cancelamento com 15 a 255 caracteres (exigência da SEFAZ).");
-    }
-    Issuer issuer =
-        issuers
-            .findByTenantId(tenantId)
-            .filter(this::isReady)
-            .orElseThrow(() -> new BusinessException("Certificado A1 ausente ou vencido."));
+    String motivo = requireReason(reason);
+    Issuer issuer = requireReadyIssuer(tenantId);
     FiscalDocument document = require(tenantId, saleId);
     if (document.getStatus() == FiscalStatus.CANCELLED) {
       return document;
@@ -194,6 +189,81 @@ public class NfceService implements NfceUseCase {
     document.setUpdatedAt(clock.instant());
     log.info("NFC-e cancelada: saleId={} chave={}", saleId, document.getChave());
     return documents.save(document);
+  }
+
+  @Override
+  public FiscalDocument voidNumber(String tenantId, String saleId, String reason) {
+    String motivo = requireReason(reason);
+    Issuer issuer = requireReadyIssuer(tenantId);
+    if (!issuer.voidsUnusedNumbers()) {
+      throw new BusinessException(
+          "No seu estado a numeração não precisa ser inutilizada. Corrija os dados e emita de novo.");
+    }
+    FiscalDocument document = require(tenantId, saleId);
+    if (document.getStatus() == FiscalStatus.VOIDED) {
+      return document;
+    }
+    if (document.getStatus() != FiscalStatus.REJECTED
+        || document.getNumero() == null
+        || document.getSerie() == null) {
+      throw new BusinessException("Só é possível inutilizar o número de uma NFC-e rejeitada.");
+    }
+    if (NfceProcessor.TP_EMIS_OFFLINE.equals(document.getTpEmis())) {
+      throw new BusinessException(
+          "Esta NFC-e foi entregue ao cliente em contingência e não pode ser inutilizada. Fale com"
+              + " o suporte para regularizar.");
+    }
+    requireUnlocked(document);
+    document.setLockedUntil(clock.instant().plus(VOID_LEASE));
+    documents.save(document);
+    SefazOutcome outcome;
+    try {
+      outcome =
+          sefaz.voidNumber(
+              issuer, credentials(issuer), document.getSerie(), document.getNumero(), motivo);
+    } catch (SefazCommunicationException e) {
+      unlock(document);
+      throw new BusinessException("SEFAZ indisponível no momento. Tente inutilizar de novo.");
+    }
+    if (outcome.kind() != SefazOutcome.Kind.AUTHORIZED) {
+      unlock(document);
+      throw new BusinessException(
+          "A SEFAZ recusou a inutilização: " + outcome.cStat() + " - " + outcome.xMotivo());
+    }
+    document.setStatus(FiscalStatus.VOIDED);
+    document.setCStat(outcome.cStat());
+    document.setXMotivo(outcome.xMotivo());
+    document.setNextAttemptAt(null);
+    log.info("Número de NFC-e inutilizado: saleId={} numero={}", saleId, document.getNumero());
+    return unlock(document);
+  }
+
+  private FiscalDocument unlock(FiscalDocument document) {
+    document.setLockedUntil(null);
+    document.setUpdatedAt(clock.instant());
+    return documents.save(document);
+  }
+
+  private void requireUnlocked(FiscalDocument document) {
+    if (document.getLockedUntil() != null && document.getLockedUntil().isAfter(clock.instant())) {
+      throw new BusinessException(
+          "Esta NFC-e está sendo processada. Tente de novo em alguns segundos.");
+    }
+  }
+
+  private static String requireReason(String reason) {
+    String motivo = reason == null ? "" : reason.trim().replaceAll("\\s+", " ");
+    if (motivo.length() < MIN_CANCEL_REASON || motivo.length() > MAX_CANCEL_REASON) {
+      throw new BusinessException("Informe o motivo com 15 a 255 caracteres (exigência da SEFAZ).");
+    }
+    return motivo;
+  }
+
+  private Issuer requireReadyIssuer(String tenantId) {
+    return issuers
+        .findByTenantId(tenantId)
+        .filter(this::isReady)
+        .orElseThrow(() -> new BusinessException("Certificado A1 ausente ou vencido."));
   }
 
   @Override

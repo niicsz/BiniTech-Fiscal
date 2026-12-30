@@ -158,6 +158,7 @@ public final class WebMapper {
   public static NfceDTO nfce(FiscalDocument document) {
     return new NfceDTO()
         .saleId(document.getSaleId())
+        .createdAt(offset(document.getCreatedAt()))
         .status(
             document.getStatus() == null ? null : NfceStatus.fromValue(document.getStatus().name()))
         .environment(document.getEnvironment())
@@ -182,6 +183,7 @@ public final class WebMapper {
     return new ReturnDocumentDTO()
         .returnId(document.getReturnId())
         .saleId(document.getSaleId())
+        .createdAt(offset(document.getCreatedAt()))
         .status(
             document.getStatus() == null
                 ? null

@@ -428,6 +428,88 @@ class ServicesTest {
       assertThat(cancelled.getCancelProtocol()).isEqualTo("1352");
     }
 
+    private NfceService serviceWith(FakeSefaz sefaz) {
+      return new NfceService(
+          documents,
+          issuers,
+          preferences,
+          sefaz,
+          danfe(new byte[0]),
+          new PlainCipher(),
+          null,
+          Runnable::run,
+          clock);
+    }
+
+    private FiscalDocument rejected() {
+      readyIssuer(false);
+      service.registerSale(sale("s1", null));
+      FiscalDocument document = documents.findByTenantIdAndSaleId("t1", "s1").orElseThrow();
+      document.setStatus(FiscalStatus.REJECTED);
+      document.setSerie(1);
+      document.setNumero(7);
+      return document;
+    }
+
+    @Test
+    @DisplayName("Inutiliza agora o número de uma NFC-e rejeitada")
+    void voidRejectedNumber() {
+      rejected();
+      FakeSefaz sefaz = new FakeSefaz();
+      sefaz.voidResult =
+          new SefazOutcome(Kind.AUTHORIZED, "102", "Inutilizacao homologada", "9", null, null);
+
+      FiscalDocument voided =
+          serviceWith(sefaz).voidNumber("t1", "s1", "Produto lançado com o NCM errado");
+
+      assertThat(voided.getStatus()).isEqualTo(FiscalStatus.VOIDED);
+      assertThat(voided.getCStat()).isEqualTo("102");
+      assertThat(voided.getNextAttemptAt()).isNull();
+      assertThat(voided.getLockedUntil()).isNull();
+      assertThat(sefaz.voidCalls).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Inutilização recusada pela SEFAZ mantém a nota rejeitada e destravada")
+    void voidRefused() {
+      FiscalDocument document = rejected();
+      FakeSefaz sefaz = new FakeSefaz();
+      sefaz.voidResult = new SefazOutcome(Kind.REJECTED, "241", "Numero usado", null, null, null);
+      NfceService voiding = serviceWith(sefaz);
+
+      assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", "Produto lançado com o NCM errado"))
+          .isInstanceOf(BusinessException.class)
+          .hasMessageContaining("241");
+      assertThat(document.getStatus()).isEqualTo(FiscalStatus.REJECTED);
+      assertThat(document.getLockedUntil()).isNull();
+    }
+
+    @Test
+    @DisplayName("Não inutiliza nota autorizada, em contingência, em processamento ou sem motivo")
+    void voidGuards() {
+      FiscalDocument document = rejected();
+      FakeSefaz sefaz = new FakeSefaz();
+      NfceService voiding = serviceWith(sefaz);
+      String reason = "Produto lançado com o NCM errado";
+
+      assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", "curto"))
+          .isInstanceOf(BusinessException.class);
+      document.setLockedUntil(clock.instant().plusSeconds(30));
+      assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", reason))
+          .hasMessageContaining("sendo processada");
+      assertThatThrownBy(() -> voiding.requestIssue("t1", "s1", null))
+          .isInstanceOf(BusinessException.class);
+      document.setLockedUntil(null);
+      document.setTpEmis(NfceProcessor.TP_EMIS_OFFLINE);
+      assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", reason))
+          .hasMessageContaining("contingência");
+      document.setTpEmis("1");
+      document.setStatus(FiscalStatus.AUTHORIZED);
+      assertThatThrownBy(() -> voiding.voidNumber("t1", "s1", reason))
+          .hasMessageContaining("rejeitada");
+      assertThat(sefaz.voidCalls).isZero();
+    }
+
     @Test
     @DisplayName("DANFE só sai para NFC-e autorizada ou em contingência")
     void danfeRequiresIssuedDocument() {

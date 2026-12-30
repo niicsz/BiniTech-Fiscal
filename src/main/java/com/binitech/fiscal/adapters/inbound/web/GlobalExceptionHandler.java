@@ -4,6 +4,7 @@ import com.binitech.fiscal.adapters.inbound.web.generated.model.ErrorDTO;
 import com.binitech.fiscal.domain.exception.BusinessException;
 import com.binitech.fiscal.domain.exception.ExternalServiceUnavailableException;
 import com.binitech.fiscal.domain.exception.ResourceNotFoundException;
+import jakarta.validation.ConstraintViolationException;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -72,7 +75,13 @@ public class GlobalExceptionHandler {
     return error(HttpStatus.BAD_REQUEST, "Parâmetro obrigatório ausente: " + e.getParameterName());
   }
 
-  @ExceptionHandler({HttpMessageNotReadableException.class, IllegalArgumentException.class})
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    IllegalArgumentException.class,
+    MethodArgumentTypeMismatchException.class,
+    HandlerMethodValidationException.class,
+    ConstraintViolationException.class
+  })
   ResponseEntity<ErrorDTO> badRequest(Exception e) {
     return error(HttpStatus.BAD_REQUEST, "Requisição inválida.");
   }
